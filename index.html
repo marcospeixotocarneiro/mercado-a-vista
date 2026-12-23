@@ -7581,8 +7581,45 @@
     }
 
     async function lookupTickerQuote(rawTicker) {
-      setTkStatus('Painel: informe o preço manualmente.', 'muted');
-      return null;
+      const tk = String(rawTicker || '').trim().toUpperCase();
+      if (!tk) return null;
+      if (!cloudSecret) {
+        setTkStatus('⚠️ Faça login para buscar o preço automaticamente — ou informe o preço manualmente.', 'warn');
+        return null;
+      }
+      setTkStatus('🔎 Buscando preço de <b>' + tk + '</b>…', 'muted');
+      try {
+        const res = await cloudCall('fetchQuotes', { tickers: [tk] });
+        // Se o usuário já trocou o ticker enquanto buscava, não sobrescreve.
+        const atual = ($('#tkAtivo').value || '').trim().toUpperCase();
+        if (atual && atual !== tk) return null;
+        const q = (res.quotes || {})[tk];
+        const preco = q ? toNum(q.preco) : null;
+        if (!q || preco === null || preco <= 0) {
+          tkLastVerified = null;
+          setTkStatus('⚠️ Não encontrei cotação para <b>' + tk + '</b>. Confira o código (ex.: VALE3F) ou informe o preço manualmente.', 'warn');
+          return null;
+        }
+        const variacao = toNum(q.variacao) ?? 0;
+        const quoteTime = q.atualizadoEm ? Math.floor(Date.parse(q.atualizadoEm) / 1000) : null;
+        tkLastVerified = {
+          ticker: tk, preco, variacao,
+          abertura: toNum(q.abertura), quoteTime
+        };
+        $('#tkPreco').value = preco;
+        $('#tkVariacao').value = variacao.toFixed(2);
+        const hora = quoteTime
+          ? new Date(quoteTime * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+          : '';
+        setTkStatus('✅ Preço encontrado: <b>' + fmtBRL(preco) + '</b> (Yahoo, ~15 min de atraso'
+          + (hora ? ', cotação das ' + hora : '') + ').', 'ok');
+        return tkLastVerified;
+      } catch (err) {
+        tkLastVerified = null;
+        setTkStatus('⚠️ Falha ao buscar o preço de <b>' + tk + '</b>: ' + err.message
+          + ' Você pode informar o preço manualmente.', 'err');
+        return null;
+      }
     }
 
         async function saveTickerFromModal(keepOpenForNext = false) {
@@ -7689,7 +7726,7 @@
         return;
       }
 
-      tkLookupTimer = setTimeout(() => lookupTickerQuote(tk), 500);
+      tkLookupTimer = setTimeout(() => lookupTickerQuote(tk), 600);
     });
 
     $('#tkAtivo').addEventListener('keydown', async e => {
