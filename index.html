@@ -1941,7 +1941,7 @@
           <span class="nav-left">☁️ (desativado no painel)</span>
         </button>
         <button class="nav-btn" id="btnSideChangePass" style="color:var(--yellow)">
-          <span class="nav-left">⚙️ Configurações</span>
+          <span class="nav-left">🔑 Trocar Senha</span>
         </button>
         <button class="nav-btn" id="btnSideSwapCalc" style="color:var(--cyan)">
           <span class="nav-left">🧮 Calculadora Nacional</span>
@@ -2025,11 +2025,12 @@
   <div class="modal-backdrop" id="configModal" style="z-index:290">
     <div class="modal" style="max-width:440px">
       <div class="modal-header">
-        <h3 id="cfgTitle">⚙️ Configurações</h3>
+        <h3 id="cfgTitle">🔑 Trocar Senha</h3>
         <button class="btn sm" id="btnCfgClose">✕</button>
       </div>
       <div class="modal-body">
         <div id="cfgErr" style="display:none;margin-bottom:12px;padding:9px 11px;border-radius:8px;background:var(--red-bg);border:1px solid rgba(239,68,68,0.4);color:var(--red);font-size:12.5px;font-weight:600"></div>
+        <div id="cfgTetoSection">
         <div class="field">
           <label>Teto por ordem (R$)</label>
           <div style="display:flex;gap:6px;align-items:center">
@@ -2038,10 +2039,10 @@
           </div>
           <p class="muted" style="margin-top:6px;font-size:12px">Valor máximo de cada ordem. A quantidade das operações novas respeita esse teto na hora.</p>
         </div>
+        </div>
         <div id="cfgSenhaSection">
-        <hr style="border:none;border-top:1px solid var(--border);margin:16px 0" />
         <p class="muted" style="margin-bottom:12px;font-size:12.5px">
-          🔑 <strong>Trocar a senha de entrada.</strong> A nova senha passa a valer em todos os seus aparelhos.
+          A nova senha passa a valer em todos os seus aparelhos.
         </p>
         <div class="field">
           <label>Senha atual</label>
@@ -2518,6 +2519,23 @@
               </table>
             </div>
           </div>
+
+          <div class="section">
+            <div class="section-head">
+              <div class="section-title">🔥 3. Calendário Econômico — Brasil e EUA (próximos 14 dias • alto impacto)</div>
+            </div>
+            <div class="table-wrap">
+              <table id="tblCalendarioEconomico">
+                <thead>
+                  <tr>
+                    <th>Dia</th><th class="num">Hora (BRT)</th><th>País</th><th>Impacto</th>
+                    <th class="left">Evento</th><th class="num">Previsão</th><th class="num">Anterior</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
         </div>
 
       </div><!-- /content -->
@@ -2972,7 +2990,7 @@
       fileName: 'Mercado à Vista — Controle (planilha)',
       capitalInicial: 10000,
       riscoPadrao: 100,
-      tetoFinanceiro: 3000,   // teto por ordem (R$), editável em Configurações
+      tetoFinanceiro: 3000,   // teto por ordem (R$), editável pelo selo na aba Dados
       fonteExternaKey: '',
       ops: [],        // array of { id, entrei, dataEntrada, dataSaida, ativo, tipo, qtd, spread, entrada, saida, gain, loss, stopIni, obs }
       financeiro: MONTHS.map(m => ({ mes: m, aportes: 0, saques: 0, obs: '' })),
@@ -7310,15 +7328,15 @@
       }
     }
 
-    // ---------- Configurações: teto por ordem + trocar senha ----------
+    // ---------- Teto por ordem (selo na aba Dados) e Trocar Senha (Opções Extras) ----------
     function cfgErro(msg) {
       const err = document.getElementById('cfgErr');
       if (err) { err.style.display = msg ? 'block' : 'none'; err.textContent = msg || ''; }
     }
     let cfgSomenteTeto = false;
     function openConfigModal(somenteTeto = false) {
-      // Selo "Teto por ordem" (aba Dados) abre só a seção do teto;
-      // trocar senha fica só em Opções Extras > Configurações.
+      // Selo "Teto por ordem" (aba Dados) abre só o teto; Opções Extras >
+      // Trocar Senha abre só a troca de senha. Nunca os dois juntos.
       cfgSomenteTeto = somenteTeto === true;
       cfgErro('');
       const teto = document.getElementById('cfgTetoOrdem');
@@ -7327,13 +7345,15 @@
         const el = document.getElementById(id); if (el) { el.value = ''; el.type = 'password'; }
       });
       const titulo = document.getElementById('cfgTitle');
-      if (titulo) titulo.textContent = cfgSomenteTeto ? '🎯 Teto por ordem' : '⚙️ Configurações';
+      if (titulo) titulo.textContent = cfgSomenteTeto ? '🎯 Teto por ordem' : '🔑 Trocar Senha';
+      const secaoTeto = document.getElementById('cfgTetoSection');
+      if (secaoTeto) secaoTeto.style.display = cfgSomenteTeto ? '' : 'none';
       const secaoSenha = document.getElementById('cfgSenhaSection');
       if (secaoSenha) secaoSenha.style.display = cfgSomenteTeto ? 'none' : '';
       const rodape = document.getElementById('cfgFooter');
       if (rodape) rodape.style.display = cfgSomenteTeto ? 'none' : '';
       document.getElementById('configModal')?.classList.add('open');
-      if (cfgSomenteTeto) setTimeout(() => teto?.focus(), 60);
+      setTimeout(() => (cfgSomenteTeto ? teto : document.getElementById('cfgSenhaAtual'))?.focus(), 60);
     }
     function closeConfigModal() {
       document.getElementById('configModal')?.classList.remove('open');
@@ -8834,6 +8854,72 @@
         </tr>`;
       }).join('')
       : `<tr><td colspan="5" class="empty-row">${lastTime ? 'Nenhum evento futuro encontrado para os ativos monitorados.' : 'Clique em "🔄 Atualizar Agenda & Balanços" para buscar.'}</td></tr>`;
+      renderCalendarioEconomico(lastTime);
+    }
+    // Calendário econômico BR/EUA (Forex Factory via backend; tradução curta
+    // dos principais eventos, resto mantém o nome original da fonte)
+    const EVENTO_ECONOMICO_PT = [
+      [/non[- ]?farm employment change/i, 'Payroll (empregos fora do agro — EUA)'],
+      [/federal funds rate/i, 'Juros EUA (FOMC/Fed)'],
+      [/fomc (statement|press conference|meeting minutes)/i, 'FOMC (Fed)'],
+      [/core cpi/i, 'Inflação EUA — núcleo (Core CPI)'],
+      [/cpi/i, 'Inflação EUA (CPI)'],
+      [/core pce/i, 'Inflação EUA — núcleo PCE'],
+      [/pce price index/i, 'Inflação EUA (PCE)'],
+      [/unemployment rate/i, 'Taxa de desemprego'],
+      [/unemployment claims/i, 'Pedidos de seguro-desemprego (EUA)'],
+      [/selic|copom/i, 'Selic (Copom)'],
+      [/ipca/i, 'IPCA (inflação Brasil)'],
+      [/final gdp|gdp q\/q|gdp m\/m/i, 'PIB'],
+      [/bank holiday/i, 'Feriado bancário (mercado fechado)']
+    ];
+    function tituloEventoEconomicoPT(e) {
+      const original = String(e.titulo || 'Evento');
+      for (const [re, pt] of EVENTO_ECONOMICO_PT) {
+        if (re.test(original)) return pt;
+      }
+      return original;
+    }
+    function renderCalendarioEconomico(lastTime) {
+      const tb = $('#tblCalendarioEconomico tbody');
+      if (!tb) return;
+      const economico = agendaCache.economico;
+      if (!Array.isArray(economico)) {
+        tb.innerHTML = `<tr><td colspan="7" class="empty-row">${lastTime
+          ? 'Calendário econômico entra na próxima atualização do script do painel — por enquanto, só balanços e eventos dos ativos acima.'
+          : 'Clique em "🔄 Atualizar Agenda & Balanços" para buscar o calendário econômico do Brasil e dos EUA.'}</td></tr>`;
+        return;
+      }
+      const hoje = todayISO();
+      const amanhaDate = new Date(hoje + 'T12:00:00'); amanhaDate.setDate(amanhaDate.getDate() + 1);
+      const amanha = amanhaDate.toISOString().slice(0, 10);
+      const lista = economico.filter(e => e && e.data && e.data >= hoje);
+      if (!lista.length) {
+        tb.innerHTML = `<tr><td colspan="7" class="empty-row">Nenhum evento de alto impacto no Brasil/EUA nos próximos 14 dias na fonte${agendaCache.economicoAviso ? ' (' + agendaCache.economicoAviso + ')' : ''}.</td></tr>`;
+        return;
+      }
+      tb.innerHTML = lista.map(e => {
+        const diaBadge = e.data === hoje ? '<span class="badge badge-blue">Hoje</span>'
+          : e.data === amanha ? '<span class="badge badge-yellow">Amanhã</span>'
+          : `<strong>${fmtDateBR(e.data)}</strong>`;
+        const paisBadge = e.pais === 'BR'
+          ? '<span class="badge badge-green">🇧🇷 Brasil</span>'
+          : '<span class="badge badge-muted">🇺🇸 EUA</span>';
+        const impBadge = e.impacto === 'high' ? '<span class="badge badge-red">🔥 Alto</span>'
+          : e.impacto === 'medium' ? '<span class="badge badge-orange">Médio</span>'
+          : '<span class="badge badge-muted">Feriado</span>';
+        const destaque = (e.data === hoje || e.data === amanha) ? ' style="background:rgba(234,179,8,0.08)"' : '';
+        const origTip = String(e.titulo || '').replace(/"/g, '&quot;');
+        return `<tr${destaque}>
+          <td>${diaBadge}</td>
+          <td class="num"><strong>${e.hora || '—'}</strong></td>
+          <td>${paisBadge}</td>
+          <td>${impBadge}</td>
+          <td class="left" style="white-space:normal;min-width:170px" title="${origTip}"><strong>${tituloEventoEconomicoPT(e)}</strong></td>
+          <td class="num">${e.previsao || '—'}</td>
+          <td class="num">${e.anterior || '—'}</td>
+        </tr>`;
+      }).join('');
     }
 
         async function fetchAgendaEBalancos(silent = false) {
@@ -8865,7 +8951,11 @@
         agendaCache = {
           fetchedAt: new Date().toISOString(), today: todayISO(), tomorrow: null,
           source: (resE && resE.fonte) || 'fonte externa + manual',
-          events: eventosUnicos
+          events: eventosUnicos,
+          // Calendário econômico BR/EUA: backend antigo não manda o campo
+          // (null = degrada com mensagem honesta na seção 3 da aba)
+          economico: Array.isArray(resC?.economico) ? resC.economico : null,
+          economicoAviso: (resC && resC.aviso) || ''
         };
         try {
           localStorage.setItem(FONTE_EXTERNA_CACHE_STORAGE, JSON.stringify(noticiasCache));
@@ -8873,8 +8963,10 @@
         } catch (e) {}
         renderAll();
         if (!silent) {
-          toast(eventosUnicos.length
-            ? `📆 Agenda atualizada: ${eventosUnicos.length} evento(s).`
+          const totalEventos = eventosUnicos.length
+            + (Array.isArray(agendaCache.economico) ? agendaCache.economico.length : 0);
+          toast(totalEventos
+            ? `📆 Agenda atualizada: ${totalEventos} evento(s) (ativos + calendário econômico).`
             : '📆 Agenda consultada: nenhum evento futuro na fonte (cobertura parcial — complete na aba _Agenda da planilha).', 'info');
         }
       } catch (err) {
