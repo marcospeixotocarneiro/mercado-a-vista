@@ -2025,7 +2025,7 @@
   <div class="modal-backdrop" id="configModal" style="z-index:290">
     <div class="modal" style="max-width:440px">
       <div class="modal-header">
-        <h3>⚙️ Configurações</h3>
+        <h3 id="cfgTitle">⚙️ Configurações</h3>
         <button class="btn sm" id="btnCfgClose">✕</button>
       </div>
       <div class="modal-body">
@@ -2038,6 +2038,7 @@
           </div>
           <p class="muted" style="margin-top:6px;font-size:12px">Valor máximo de cada ordem. A quantidade das operações novas respeita esse teto na hora.</p>
         </div>
+        <div id="cfgSenhaSection">
         <hr style="border:none;border-top:1px solid var(--border);margin:16px 0" />
         <p class="muted" style="margin-bottom:12px;font-size:12.5px">
           🔑 <strong>Trocar a senha de entrada.</strong> A nova senha passa a valer em todos os seus aparelhos.
@@ -2063,8 +2064,9 @@
             <button type="button" class="btn sm" id="btnToggleCfgSenhaConfirma" title="Mostrar/Ocultar senha">👁️</button>
           </div>
         </div>
+        </div>
       </div>
-      <div class="modal-footer">
+      <div class="modal-footer" id="cfgFooter">
         <button class="btn primary" id="btnCfgTrocarSenha">🔑 Alterar senha</button>
       </div>
     </div>
@@ -2444,7 +2446,7 @@
               <span class="badge badge-muted" id="dadosPriceCountBadge" title="Ativos com preço atual preenchido">Preços: 0/0</span>
               <span class="badge badge-muted" id="dadosVolCountBadge" title="Ativos com volatilidade semanal preenchida">Volatilidade: 0/0</span>
               <span class="badge badge-muted" id="dadosLogoCountBadge" title="Ativos com logo preenchido">Logos: 0/0</span>
-              <span class="badge badge-muted" id="dadosMarginCountBadge" title="Clique para alterar o teto por ordem" style="cursor:pointer" onclick="openConfigModal()">Teto por ordem: R$ 3.000</span>
+              <span class="badge badge-muted" id="dadosMarginCountBadge" title="Clique para alterar o teto por ordem" style="cursor:pointer" onclick="openConfigModal(true)">Teto por ordem: R$ 3.000</span>
             </div>
             <div class="actions">
               <input type="text" id="dadosSearch" placeholder="🔍 Filtrar ticker..." style="width:170px" />
@@ -5820,7 +5822,7 @@
       const volBadge = $('#dadosVolCountBadge');
       if (volBadge) {
         volBadge.textContent = `Volatilidade: ${filledVolCount}/${volTotalCount}`;
-        volBadge.className = 'badge ' + (volTotalCount > 0 && filledVolCount === volTotalCount ? 'badge-blue' : 'badge-muted');
+        volBadge.className = 'badge ' + (volTotalCount > 0 && filledVolCount === volTotalCount ? 'badge-green' : 'badge-muted');
       }
       const logoBadge = $('#dadosLogoCountBadge');
       if (logoBadge) {
@@ -7313,14 +7315,25 @@
       const err = document.getElementById('cfgErr');
       if (err) { err.style.display = msg ? 'block' : 'none'; err.textContent = msg || ''; }
     }
-    function openConfigModal() {
+    let cfgSomenteTeto = false;
+    function openConfigModal(somenteTeto = false) {
+      // Selo "Teto por ordem" (aba Dados) abre só a seção do teto;
+      // trocar senha fica só em Opções Extras > Configurações.
+      cfgSomenteTeto = somenteTeto === true;
       cfgErro('');
       const teto = document.getElementById('cfgTetoOrdem');
       if (teto) teto.value = String(ordemTeto()).replace('.', ',');
       ['cfgSenhaAtual', 'cfgSenhaNova', 'cfgSenhaConfirma'].forEach(id => {
         const el = document.getElementById(id); if (el) { el.value = ''; el.type = 'password'; }
       });
+      const titulo = document.getElementById('cfgTitle');
+      if (titulo) titulo.textContent = cfgSomenteTeto ? '🎯 Teto por ordem' : '⚙️ Configurações';
+      const secaoSenha = document.getElementById('cfgSenhaSection');
+      if (secaoSenha) secaoSenha.style.display = cfgSomenteTeto ? 'none' : '';
+      const rodape = document.getElementById('cfgFooter');
+      if (rodape) rodape.style.display = cfgSomenteTeto ? 'none' : '';
       document.getElementById('configModal')?.classList.add('open');
+      if (cfgSomenteTeto) setTimeout(() => teto?.focus(), 60);
     }
     function closeConfigModal() {
       document.getElementById('configModal')?.classList.remove('open');
@@ -7334,6 +7347,7 @@
       renderAll();           // quantidades e previews já usam o novo teto
       renderDados();         // badge do teto na aba Dados atualiza na hora
       toast('✅ Teto por ordem agora é ' + fmtBRL(state.tetoFinanceiro) + '.');
+      if (cfgSomenteTeto) closeConfigModal();
     }
     async function trocarSenha() {
       const atual = document.getElementById('cfgSenhaAtual')?.value || '';
@@ -7364,7 +7378,7 @@
       }
     }
     function wireConfigModal() {
-      document.getElementById('btnSideChangePass')?.addEventListener('click', openConfigModal);
+      document.getElementById('btnSideChangePass')?.addEventListener('click', () => openConfigModal(false));
       document.getElementById('btnCfgClose')?.addEventListener('click', closeConfigModal);
       document.getElementById('btnCfgSalvarTeto')?.addEventListener('click', salvarTetoOrdem);
       document.getElementById('btnCfgTrocarSenha')?.addEventListener('click', trocarSenha);
