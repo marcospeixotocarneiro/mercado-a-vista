@@ -2535,15 +2535,15 @@
           </div>
 
           <div class="field">
-            <label>Entrada *</label>
+            <label>Entrada</label>
             <input type="number" step="0.01" id="fEntrada" placeholder="0.00" />
           </div>
           <div class="field">
-            <label>Stop *</label>
+            <label>Stop</label>
             <input type="number" step="0.01" id="fLoss" placeholder="0.00" />
           </div>
           <div class="field">
-            <label>Gain 1x1 líquido (automático) <a href="#" id="lnkUseGain2x" style="color:var(--cyan);text-decoration:none;margin-left:4px">(recalcular)</a></label>
+            <label>Gain 2x1 líquido (automático) <a href="#" id="lnkUseGain2x" style="color:var(--cyan);text-decoration:none;margin-left:4px">(recalcular)</a></label>
             <input type="number" step="0.01" id="fGain" placeholder="0.00" />
           </div>
 
@@ -2587,7 +2587,7 @@
             <div><div class="cp-label">Qtd (ordens ≤99)</div><div class="cp-val" id="pvQtdIdeal">—</div></div>
             <div><div class="cp-label">Stop (%)</div><div class="cp-val" id="pvStopPct">—</div></div>
             <div><div class="cp-label">Risco Bruto (R$)</div><div class="cp-val negative" id="pvRisco">—</div></div>
-            <div><div class="cp-label">Lucro Líquido 1x1 (R$)</div><div class="cp-val positive" id="pvLucro">—</div></div>
+            <div><div class="cp-label">Lucro Líquido 2x1 (R$)</div><div class="cp-val positive" id="pvLucro">—</div></div>
           </div>
           <div class="op-pv-row op-pv-row-3">
             <div><div class="cp-label">Custos totais (R$)</div><div class="cp-val" id="pvSwapDia" style="min-height:22px">—</div></div>
@@ -2613,7 +2613,7 @@
       </div>
       <div class="modal-body">
         <p class="muted" style="margin-bottom:14px;font-size:12.5px">
-          Informe entrada e stop finais (já ajustados): risco bruto até R$ 100, ordem até R$ 3.000 e gain 1x1 líquido (B3 0,0300%/ponta, corretagem zero).</p>
+          Informe entrada e stop finais (já ajustados): risco bruto até R$ 100, ordem até R$ 3.000 e gain 2x1 líquido (B3 0,0300%/ponta, corretagem zero).</p>
         <div class="form-grid" style="grid-template-columns: repeat(2, 1fr);">
           <div class="field">
             <label>Ativo (opcional — puxa preço)</label>
@@ -2634,7 +2634,7 @@
         </div>
         <div class="calc-preview" style="margin-top:16px">
           <div><div class="cp-label">Quantidade (ordens)</div><div class="cp-val negative" id="swResDia">—</div></div>
-          <div><div class="cp-label">Gain 1x1 líquido (R$)</div><div class="cp-val negative" id="swRes7">—</div></div>
+          <div><div class="cp-label">Gain 2x1 líquido (R$)</div><div class="cp-val negative" id="swRes7">—</div></div>
           <div><div class="cp-label">Risco bruto (R$)</div><div class="cp-val negative" id="swRes30">—</div></div>
           <div><div class="cp-label">Valor da Ordem (R$)</div><div class="cp-val" id="swResPos">—</div></div>
         </div>
@@ -3997,13 +3997,13 @@
       if (qtd < 1) return { entrada, stop, dist, qtd: 0, gain: null, riscoBruto: 0, lucroLiquido: null, taxaTotal: null, valorOrdem: 0, ordens: [], corretagemOrdem: corrOrdem, corretagemTotal: 0, nOrdens: 0 };
       const riscoBruto = dist * qtd;
       const corretagemTotal = corretagemTotalDe(qtd, corrOrdem);
-      // gain 1x1 LÍQUIDO: primeiro centavo com líquido >= risco bruto real
+      // gain 2x1 LÍQUIDO: primeiro centavo com líquido >= 2x risco bruto real
       let gain = null, lucroLiquido = null;
       for (let cents = 1; cents < 100000; cents++) {
         const g = _r2(isVenda ? entrada - cents / 100 : entrada + cents / 100);
         if (g <= 0) break;
         const liq = Math.abs(g - entrada) * qtd - (entrada + g) * qtd * TAXA_PONTA - corretagemTotal;
-        if (liq >= riscoBruto - 1e-9) { gain = g; lucroLiquido = liq; break; }
+        if (liq >= 2 * riscoBruto - 1e-9) { gain = g; lucroLiquido = liq; break; }
       }
       const ordens = [];
       for (let resto = qtd; resto > 0; resto -= 99) ordens.push(Math.min(99, resto));
@@ -4096,7 +4096,7 @@
       // Lucro Potencial (col U for open, Painel K for pending)
       let lucroPotencial = 0;
       if ((isOpen || isPending) && qtd !== null && entrada !== null && gain !== null) {
-        // gain 1x1 líquido: bruto do alvo menos as taxas das duas pontas
+        // gain 2x1 líquido: bruto do alvo menos as taxas das duas pontas
         lucroPotencial = Math.abs(gain - entrada) * qtd - (entrada + gain) * qtd * TAXA_PONTA - corretagemTotalDe(qtd, corretagem);
       }
 
@@ -5766,7 +5766,7 @@
         if (state.margensUpdatedAt) {
           lines.push('Valor da ordem = entrada x quantidade');
         } else {
-          lines.push('Risco bruto até R$ 100; gain 1x1 líquido');
+          lines.push('Risco bruto até R$ 100; gain 2x1 líquido');
         }
         if (missingMarginTickers.length > 0 && state.margens && Object.keys(state.margens).length > 0) {
           const maxShow = 25;
@@ -6491,7 +6491,7 @@
       e.preventDefault();
       const g2 = calcGain2xValue();
       if (g2 === null) {
-        toast('Informe a Entrada e o Stop para calcular o Gain 1x1 líquido.', 'warn');
+        toast('Informe a Entrada e o Stop para calcular o Gain 2x1 líquido.', 'warn');
         return;
       }
       gainManuallyEdited = false;
@@ -6570,7 +6570,7 @@
       }
       if (detEl) {
         detEl.textContent = pendingInvStopTargetDir
-          ? `Se a intenção for operar na ponta de ${targetDir}, clique no botão abaixo para inverter automaticamente (o Gain 1x1 líquido e a Quantidade serão recalculados).`
+          ? `Se a intenção for operar na ponta de ${targetDir}, clique no botão abaixo para inverter automaticamente (o Gain 2x1 líquido e a Quantidade serão recalculados).`
           : 'Volte ao formulário e informe um preço de Stop diferente da Entrada.';
       }
       if (flipBtn) {
@@ -6603,7 +6603,7 @@
       gainManuallyEdited = false;
       qtdManuallyEdited = false;
       updateOpModalPreview();
-      toast(`🔄 Direção alterada para ${targetDir}! Confira o Gain 1x1 líquido e clique em Salvar.`, 'info');
+      toast(`🔄 Direção alterada para ${targetDir}! Confira o Gain 2x1 líquido e clique em Salvar.`, 'info');
     });
     document.addEventListener('keydown', e => {
       if ($('#invertedStopModal')?.classList.contains('open') && e.key === 'Escape') {
@@ -6690,7 +6690,7 @@
 
       if (editIdNum === null) {
         // Nacional: entrada/stop gravados como digitados (preços finais já
-        // ajustados); qtd inteira e gain 1x1 líquido automáticos
+        // ajustados); qtd inteira e gain 2x1 líquido automáticos
         const cNac = calcNacional(obj.tipo, obj.entrada, obj.loss, obj.corretagem);
         if (cNac && cNac.qtd > 0) {
           obj.entrada = cNac.entrada; obj.loss = cNac.stop; obj.stopIni = cNac.stop;
@@ -6701,7 +6701,7 @@
         }
       } else if (prevOp && Math.max(0, toNum(prevOp.corretagem) || 0) !== obj.corretagem
                  && obj.entrada !== null && obj.loss !== null && obj.qtd > 0) {
-        // corretagem mudou na edição: gain 1x1 líquido recalculado com a
+        // corretagem mudou na edição: gain 2x1 líquido recalculado com a
         // quantidade já cadastrada (entrada/stop/qtd não mexem)
         const cEdit = calcNacional(obj.tipo, obj.entrada, obj.loss, obj.corretagem);
         if (cEdit && cEdit.gain !== null) {
@@ -6712,7 +6712,7 @@
             const g = Math.round((isVendaEdit ? obj.entrada - cents / 100 : obj.entrada + cents / 100) * 100) / 100;
             if (g <= 0) break;
             const liq = Math.abs(g - obj.entrada) * obj.qtd - (obj.entrada + g) * obj.qtd * TAXA_PONTA - corrEdit;
-            if (liq >= riscoEdit - 1e-9) { obj.gain = g; break; }
+            if (liq >= 2 * riscoEdit - 1e-9) { obj.gain = g; break; }
           }
         }
       }
