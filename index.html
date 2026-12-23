@@ -2471,14 +2471,49 @@
         <div class="view" id="view-agenda">
           <div class="card" style="--accent:var(--cyan);margin-bottom:16px">
             <div class="label">
-              <span>📆 Agenda Econômica (Alto Impacto) & Balanços (fonte externa)</span>
-              <span class="muted" id="agendaStatusText">Painel: agenda externa desativada (Fase 1)</span>
+              <span>📆 Agenda & Balanços B3 (ativos monitorados)</span>
+              <span class="muted" id="agendaStatusText">Balanços, data ex e pagamentos dos ativos monitorados</span>
             </div>
             <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-top:8px">
               <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-                <button class="btn primary" id="btnFetchAgenda">🔄 Agenda (painel)</button>
+                <button class="btn primary" id="btnFetchAgenda">🔄 Atualizar Agenda & Balanços</button>
               </div>
               <span class="badge badge-muted" id="agendaLastSyncLabel">Última atualização: —</span>
+            </div>
+
+          <div class="grid grid-4" id="agendaKpis"></div>
+
+          <div class="section">
+            <div class="section-head">
+              <div class="section-title">📅 1. Próximos Balanços (próximos 14 dias • Abertas e Aguardando)</div>
+            </div>
+            <div class="table-wrap">
+              <table id="tblNoticiasEarnings">
+                <thead>
+                  <tr>
+                    <th>Ativo</th><th>Situação no Trade</th><th>Data do Balanço</th>
+                    <th class="num">Faltam</th><th>Horário</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="section-head">
+              <div class="section-title">💰 2. Eventos dos Ativos (data ex, pagamentos e agenda manual)</div>
+            </div>
+            <div class="table-wrap">
+              <table id="tblAgendaEconomica">
+                <thead>
+                  <tr>
+                    <th>Data</th><th>Ativo</th><th>Evento</th><th class="num">Faltam</th>
+                    <th class="left">Detalhe / Fonte</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
             </div>
           </div>
         </div>
@@ -3397,34 +3432,72 @@
       return _brtNowCacheVal;
     }
 
-    function isUSRegularHoursNow() {
-      // Pregão B3: 10h–17h (horário de Brasília), seg–sex
-      const wd = _DTF_SP_WD.format(new Date());
-      if (wd === 'Sat' || wd === 'Sun') return false;
-      const brt = getNowBRTParts();
-      return Boolean(brt && brt.mins >= 10 * 60 && brt.mins < 17 * 60);
+    const FERIADOS_B3 = new Set([
+      '2026-01-01','2026-02-16','2026-02-17','2026-04-03','2026-04-21','2026-05-01',
+      '2026-06-04','2026-09-07','2026-10-12','2026-11-02','2026-11-20','2026-12-24',
+      '2026-12-25','2026-12-31',
+      '2027-01-01','2027-02-08','2027-02-09','2027-03-26','2027-04-21','2027-05-27',
+      '2027-09-07','2027-10-12','2027-11-02','2027-11-15','2027-12-24','2027-12-31'
+    ]);
+    const ABERTURA_ESPECIAL_B3 = { '2026-02-18': 13 * 60, '2027-02-10': 13 * 60 }; // Cinzas
+    function _diaSemanaB3(dataStr) { // 0=domingo ... 6=sábado, pela data civil
+      const [a, m, d] = dataStr.split('-').map(Number);
+      return new Date(Date.UTC(a, m - 1, d, 12)).getUTCDay();
+    }
+    function ehDiaDePregaoB3(dataStr) {
+      const wd = _diaSemanaB3(dataStr);
+      return wd >= 1 && wd <= 5 && !FERIADOS_B3.has(dataStr);
+    }
+    function aberturaMinsB3(dataStr) {
+      return ABERTURA_ESPECIAL_B3[dataStr] || 10 * 60;
+    }
+    function _somaDiasB3(dataStr, n) {
+      const [a, m, d] = dataStr.split('-').map(Number);
+      const dt = new Date(Date.UTC(a, m - 1, d + n, 12));
+      const p = (x) => String(x).padStart(2, '0');
+      return `${dt.getUTCFullYear()}-${p(dt.getUTCMonth() + 1)}-${p(dt.getUTCDate())}`;
+    }
+    function isUSRegularHoursNow(agora = new Date()) {
+      // Pregão B3: seg–sex, 10h–17h BRT (Cinzas 13h–17h), fechado em feriado B3
+      const brt = getBRTDateParts(agora);
+      if (!brt || !ehDiaDePregaoB3(brt.date)) return false;
+      return brt.mins >= aberturaMinsB3(brt.date) && brt.mins < 17 * 60;
     }
 
-        function isMarketMonitoringActiveNow() {
-      return isUSRegularHoursNow();
+        function isMarketMonitoringActiveNow(agora = new Date()) {
+      // Alertas/monitoramento até 17:30 BRT: a cotação fonte externa atrasa ~15 min,
+      // então o toque do fim do pregão só aparece depois das 17h.
+      const brt = getBRTDateParts(agora);
+      if (!brt || !ehDiaDePregaoB3(brt.date)) return false;
+      return brt.mins >= aberturaMinsB3(brt.date) && brt.mins <= 17 * 60 + 30;
     }
 
         function isUSUpdateWindowNow() {
       return isMarketMonitoringActiveNow();
     }
 
-    function getUSMarketSessionInfo() {
-      const wd = _DTF_SP_WD.format(new Date());
-      const brt = getNowBRTParts();
-      const isWeekend = wd === 'Sat' || wd === 'Sun';
-      const isOpen = !isWeekend && brt && brt.mins >= 10 * 60 && brt.mins < 17 * 60;
+    function getUSMarketSessionInfo(agora = new Date()) {
+      const brt = getBRTDateParts(agora);
+      const hoje = brt ? brt.date : '';
+      const isHoliday = FERIADOS_B3.has(hoje);
+      const isOpen = isUSRegularHoursNow(agora);
       let nextOpenWhen = 'Hoje';
-      if (!isOpen) {
-        if (!isWeekend && brt && brt.mins < 10 * 60) nextOpenWhen = 'Hoje';
-        else if (['Mon', 'Tue', 'Wed', 'Thu'].includes(wd)) nextOpenWhen = 'Amanhã';
-        else nextOpenWhen = 'Segunda-feira';
+      let openBRStr = '10:00';
+      if (!isOpen && brt) {
+        const nomes = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
+        for (let n = 0; n <= 14; n++) {
+          const data = _somaDiasB3(hoje, n);
+          if (!ehDiaDePregaoB3(data)) continue;
+          const abre = aberturaMinsB3(data);
+          if (n === 0 && brt.mins >= abre) continue;
+          const [, mm, dd] = data.split('-');
+          nextOpenWhen = n === 0 ? 'Hoje' : n === 1 ? 'Amanhã'
+            : `${nomes[_diaSemanaB3(data)]} (${dd}/${mm})`;
+          openBRStr = `${String(Math.floor(abre / 60)).padStart(2, '0')}:${String(abre % 60).padStart(2, '0')}`;
+          break;
+        }
       }
-      return { isOpen: Boolean(isOpen), openBRStr: '10:00', nextOpenWhen };
+      return { isOpen, isHoliday, openBRStr, nextOpenWhen };
     }
 
         function getBRTDateParts(dateObj) {
@@ -4489,7 +4562,7 @@
       const session = getUSMarketSessionInfo();
       const marketBadge = session.isOpen
         ? `<span style="display:inline-flex;align-items:center;justify-content:center;font-size:13px;line-height:1;cursor:default" title="Pregão B3 aberto (10h–17h) — cotações Yahoo com ~15 min de atraso">🟢</span>`
-        : `<span style="display:inline-flex;align-items:center;justify-content:center;font-size:13px;line-height:1;cursor:default" title="Pregão B3 fechado • Próxima abertura: ${session.nextOpenWhen} às ${session.openBRStr} (BRT)">🔴</span>`;
+        : `<span style="display:inline-flex;align-items:center;justify-content:center;font-size:13px;line-height:1;cursor:default" title="${session.isHoliday ? 'Pregão B3 fechado (feriado)' : 'Pregão B3 fechado'} • Próxima abertura: ${session.nextOpenWhen} às ${session.openBRStr} (BRT)">🔴</span>`;
 
       const keys = [
         ['IBOV', 'IBOVESPA'],
@@ -7223,13 +7296,13 @@
       const btn = $('#btnAutoPricesTop');
       if (autoQuotesTimer) {
         clearInterval(autoQuotesTimer); autoQuotesTimer = null;
-        if (btn) btn.textContent = '⏱️ Auto 5m: OFF';
+        if (btn) { btn.textContent = '⏱️ Auto 5m: OFF'; btn.classList.remove('auto-on'); }
         toast('⏱️ Atualização automática desligada.');
       } else {
         autoQuotesTimer = setInterval(() => {
           if (document.visibilityState === 'visible') updatePricesFromDados(false, true);
         }, 5 * 60 * 1000);
-        if (btn) btn.textContent = '⏱️ Auto 5m: ON';
+        if (btn) { btn.textContent = '⏱️ Auto 5m: ON'; btn.classList.add('auto-on'); }
         toast('⏱️ Cotações a cada 5 minutos (Yahoo, ~15 min de atraso).');
         updatePricesFromDados(false, true);
       }
@@ -8647,79 +8720,30 @@
     function computeAgendaData(enriched) {
       const monitored = getMonitoredAssetsMap(enriched);
       const tickers = Object.keys(monitored).sort();
-
-      // 1. Balanços (Earnings próximos 14 dias)
       const earningsRows = [];
       tickers.forEach(tk => {
         const e = getUpcomingEarningsForTicker(tk);
         if (e) earningsRows.push({ ...e, ativo: tk, scope: monitored[tk] });
       });
       earningsRows.sort((a, b) => a.daysLeft - b.daysLeft);
-
-      // 2. Agenda Econômica (apenas Alto Impacto e ainda não vencidas)
-      const parseTimeBRMins = (tStr) => {
-        const m = String(tStr || '').trim().match(/^(\d{1,2}):(\d{2})/);
-        if (!m) return null;
-        return Number(m[1]) * 60 + Number(m[2]);
-      };
-      const nowBRT = getNowBRTParts() || (() => {
-        const d = new Date();
-        return { date: todayISO(), mins: d.getHours() * 60 + d.getMinutes() };
-      })();
+      const hoje = todayISO();
       const allEvents = (Array.isArray(agendaCache.events) ? agendaCache.events : [])
-        .filter(e => e && e.impact === 'high')
-        .map(e => ({ ...e, _dayKey: getEventDayKey(e), _mins: parseTimeBRMins(e.timeBR) }))
-        .filter(e => {
-          if (e.date && e.date < nowBRT.date) return false;
-          if (e._dayKey === 'today' && e._mins !== null && e._mins < nowBRT.mins) return false;
-          return true;
-        })
-        .sort((a, b) => {
-          const da = a._dayKey === 'today' ? 0 : 1;
-          const db = b._dayKey === 'today' ? 0 : 1;
-          if (da !== db) return da - db;
-          return (a._mins ?? 9999) - (b._mins ?? 9999);
-        });
-
-      return { monitored, tickers, earningsRows, allEvents, nowBRT };
+        .filter(e => e && e.data && e.data >= hoje)
+        .map(e => ({ ...e, daysLeft: daysBetween(hoje, e.data) }))
+        .sort((a, b) => a.data.localeCompare(b.data) || String(a.ticker).localeCompare(String(b.ticker)));
+      return { monitored, tickers, earningsRows, allEvents, nowBRT: getNowBRTParts() };
     }
 
-    function updateAgendaHeader(agendaData) {
-      const { tickers, earningsRows, allEvents, nowBRT } = agendaData;
-      const nextNewsEl = $('#nextNewsBadge');
-      if (nextNewsEl) {
-        const todayTimedEvents = allEvents.filter(e => e._dayKey === 'today' && e._mins !== null && e._mins >= nowBRT.mins);
-        const nextEv = todayTimedEvents[0] || null;
-        const diffMins = nextEv ? (nextEv._mins - nowBRT.mins) : null;
-        if (nextEv && diffMins !== null && diffMins >= 0 && diffMins <= 30) {
-          const paisLbl = nextEv.country === 'BR' ? 'BR' : 'EUA';
-          const sameTimeTitles = todayTimedEvents
-            .filter(e => e._mins === nextEv._mins)
-            .map(e => getNewsTitlePT(e));
-          const titlesStr = [...new Set(sameTimeTitles)].join(' • ');
-          nextNewsEl.style.display = 'inline-flex';
-          nextNewsEl.className = 'badge badge-red';
-          nextNewsEl.textContent = `🔥 Próx. Notícia: ${nextEv.timeBR} (${paisLbl})`;
-          nextNewsEl.title = `🔥 ${nextEv.timeBR} (${paisLbl}): ${titlesStr} — Clique para abrir a Agenda`;
-        } else {
-          nextNewsEl.style.display = 'none';
-        }
-      }
-
-      const hojeCount = allEvents.filter(e => e._dayKey === 'today').length;
-      const amanhaCount = allEvents.filter(e => e._dayKey === 'tomorrow').length;
-      const usCount = allEvents.filter(e => e.country === 'US').length;
-      const brCount = allEvents.filter(e => e.country === 'BR').length;
-
+        function updateAgendaHeader(agendaData) {
+      const { tickers, earningsRows, allEvents } = agendaData;
       const pillEl = $('#pillAgenda');
-      if (pillEl) pillEl.textContent = allEvents.length + earningsRows.length;
-
+      if (pillEl) pillEl.textContent = allEvents.length;
       const lastTime = agendaCache.fetchedAt || noticiasCache.fetchedAt;
       const statusEl = $('#agendaStatusText');
       if (statusEl) {
         statusEl.textContent = lastTime
-          ? `${tickers.length} ativo(s) monitorado(s) • Fonte: ${agendaCache.source || 'Calendário'}`
-          : `Pronto para consultar agenda e ${tickers.length} ativo(s) monitorado(s)`;
+          ? `${tickers.length} ativo(s) monitorado(s) • ${allEvents.length} evento(s) • Fonte: ${agendaCache.source || 'fonte externa + manual'}`
+          : `Pronto para consultar agenda de ${tickers.length} ativo(s) monitorado(s)`;
       }
       const shortAgendaTime = lastTime ? fmtHHMM(lastTime) : '';
       const lblSync = $('#agendaLastSyncLabel');
@@ -8733,114 +8757,116 @@
           topBadge.style.display = 'inline-flex';
           topBadge.textContent = `📆 Agenda/Balanços: ${shortAgendaTime}`;
           topBadge.title = `Última atualização da Agenda e Balanços: ${lastTime}`;
-        } else {
-          topBadge.style.display = 'none';
-        }
+        } else topBadge.style.display = 'none';
       }
     }
 
-    function renderAgendaEBalancos(enriched) {
+        function renderAgendaEBalancos(enriched) {
       const agendaData = computeAgendaData(enriched);
-      const { monitored, tickers, earningsRows, allEvents, nowBRT } = agendaData;
+      const { tickers, earningsRows, allEvents } = agendaData;
       updateAgendaHeader(agendaData);
-      const hojeCount = allEvents.filter(e => e._dayKey === 'today').length;
-      const amanhaCount = allEvents.filter(e => e._dayKey === 'tomorrow').length;
-      const usCount = allEvents.filter(e => e.country === 'US').length;
-      const brCount = allEvents.filter(e => e.country === 'BR').length;
       const lastTime = agendaCache.fetchedAt || noticiasCache.fetchedAt;
-      const shortAgendaTime = lastTime ? fmtHHMM(lastTime) : '';
-      const btnKey = $('#btnOpenfonte externaKey');
-      if (btnKey) {
-        const hasKey = Boolean((state.fonteExternaKey || ($('#fonteExternaKeyInput')?.value || '').trim()));
-        btnKey.textContent = '🔑 (sem chave no painel)';
-      }
-
       const kpiEl = $('#agendaKpis');
       if (kpiEl) {
         kpiEl.innerHTML = `
-          <div class="card" style="--accent:var(--blue)">
-            <div class="label">🔥 Alto Impacto Hoje</div>
-            <div class="value">${hojeCount}</div>
-            <div class="sub">EUA: ${allEvents.filter(e => e._dayKey === 'today' && e.country === 'US').length} • Brasil: ${allEvents.filter(e => e._dayKey === 'today' && e.country === 'BR').length}</div>
+          <div class="card" style="--accent:var(--red)">
+            <div class="label">📅 Balanços (próx. 14 dias)</div>
+            <div class="value ${earningsRows.length ? 'negative' : ''}">${earningsRows.length}</div>
+            <div class="sub">${earningsRows.filter(x => x.daysLeft <= 7).length} em até 7 dias</div>
           </div>
           <div class="card" style="--accent:var(--yellow)">
-            <div class="label">⏭️ Alto Impacto Amanhã</div>
-            <div class="value">${amanhaCount}</div>
-            <div class="sub">EUA: ${allEvents.filter(e => e._dayKey === 'tomorrow' && e.country === 'US').length} • Brasil: ${allEvents.filter(e => e._dayKey === 'tomorrow' && e.country === 'BR').length}</div>
-          </div>
-          <div class="card" style="--accent:var(--red)">
-            <div class="label">📅 Balanços (Próx. 14 dias)</div>
-            <div class="value ${earningsRows.length ? 'negative' : ''}">${earningsRows.length}</div>
-            <div class="sub">${earningsRows.filter(x => x.daysLeft <= 3).length} nos próximos 3 dias</div>
+            <div class="label">💰 Eventos próximos</div>
+            <div class="value">${allEvents.length}</div>
+            <div class="sub">${allEvents.filter(x => x.daysLeft <= 7).length} em até 7 dias</div>
           </div>
           <div class="card" style="--accent:var(--cyan)">
-            <div class="label">🌎 Total EUA / Brasil</div>
-            <div class="value">${usCount} / ${brCount}</div>
-            <div class="sub">${shortAgendaTime ? 'Atualizado: ' + shortAgendaTime : 'Painel: agenda externa desativada (Fase 1)'}</div>
+            <div class="label">👀 Ativos monitorados</div>
+            <div class="value">${tickers.length}</div>
+            <div class="sub">Abertas e aguardando entrada</div>
           </div>
-        `;
+          <div class="card" style="--accent:var(--blue)">
+            <div class="label">📡 Fonte</div>
+            <div class="value" style="font-size:15px">${lastTime ? 'Atualizada' : '—'}</div>
+            <div class="sub">${agendaCache.source || 'fonte externa + agenda manual da planilha'}</div>
+          </div>`;
       }
-
-      // Tabela 1: Balanços
       const tbE = $('#tblNoticiasEarnings tbody');
       if (tbE) {
-        if (!earningsRows.length) {
-          tbE.innerHTML = `<tr><td colspan="5" class="empty-row">${noticiasCache.fetchedAt ? 'Nenhum balanço previsto nos próximos 14 dias para os ativos monitorados.' : 'Painel sem fonte externa: clique em "🔄 Agenda (painel)".'}</td></tr>`;
-        } else {
-          tbE.innerHTML = earningsRows.map(e => {
-            const cls = e.daysLeft <= 3 ? 'badge-red' : 'badge-orange';
-            const faltam = e.daysLeft === 0 ? 'HOJE' : `${e.daysLeft} dia(s)`;
-            return `<tr>
-              <td>${getTickerLogoHTML(e.ativo)}<strong>${e.ativo}</strong></td>
-              <td>${badgeTradeScope(e.scope)}</td>
-              <td><strong>${fmtDateBR(e.date)}</strong></td>
-              <td class="num"><span class="badge ${cls}">${faltam}</span></td>
-              <td>${formatEarningsHour(e.hour)}</td>
-            </tr>`;
-          }).join('');
-        }
+        tbE.innerHTML = earningsRows.length ? earningsRows.map(e => {
+          const cls = e.daysLeft <= 7 ? 'badge-red' : 'badge-orange';
+          const faltam = e.daysLeft === 0 ? 'HOJE' : `${e.daysLeft} dia(s)`;
+          return `<tr>
+            <td>${getTickerLogoHTML(e.ativo)}<strong>${e.ativo}</strong></td>
+            <td>${badgeTradeScope(e.scope)}</td>
+            <td><strong>${fmtDateBR(e.date)}</strong>${e.estimado ? ' <span class="badge badge-muted">estimada</span>' : ''}</td>
+            <td class="num"><span class="badge ${cls}">${faltam}</span></td>
+            <td>${formatEarningsHour(e.hour)}</td>
+          </tr>`;
+        }).join('')
+        : `<tr><td colspan="5" class="empty-row">${lastTime ? 'Nenhum balanço previsto nos próximos 14 dias para os ativos monitorados (a fonte automática tem cobertura parcial; complete na aba _Agenda da planilha).' : 'Clique em "🔄 Atualizar Agenda & Balanços" para buscar.'}</td></tr>`;
       }
-
-      // Tabela 2: Agenda Econômica
       const tbA = $('#tblAgendaEconomica tbody');
       if (!tbA) return;
-
-      const filtered = allEvents.filter(e => {
-        if (agendaFilter === 'US' && e.country !== 'US') return false;
-        if (agendaFilter === 'BR' && e.country !== 'BR') return false;
-        if (agendaFilter === 'today' && e._dayKey !== 'today') return false;
-        if (agendaFilter === 'tomorrow' && e._dayKey !== 'tomorrow') return false;
-        return true;
-      });
-
-      if (!filtered.length) {
-        tbA.innerHTML = `<tr><td colspan="5" class="empty-row">${agendaCache.fetchedAt ? 'Nenhum evento de alto impacto encontrado para este filtro.' : 'Clique em "🔄 Agenda (painel)" para buscar os eventos de hoje e amanhã.'}</td></tr>`;
-        return;
-      }
-
-      tbA.innerHTML = filtered.map(e => {
-        const dayBadge = e._dayKey === 'today'
-          ? '<span class="badge badge-blue">Hoje</span>'
-          : '<span class="badge badge-yellow">Amanhã</span>';
-        const countryBadge = e.country === 'US'
-          ? `<span class="badge badge-muted" style="gap:6px">${FLAG_US_SVG} EUA</span>`
-          : `<span class="badge badge-green" style="gap:6px">${FLAG_BR_SVG} Brasil</span>`;
-        const impBadge = '<span class="badge badge-red">🔥 Alto</span>';
-        const origTip = (e.titleOrig || '').replace(/"/g, '&quot;');
+      tbA.innerHTML = allEvents.length ? allEvents.map(e => {
+        const cls = e.daysLeft <= 7 ? 'badge-red' : 'badge-muted';
+        const faltam = e.daysLeft === 0 ? 'HOJE' : `${e.daysLeft} dia(s)`;
+        const detalhe = [e.detalhe, e.fonte].filter(Boolean).join(' • ');
         return `<tr>
-          <td>${dayBadge}</td>
-          <td class="num"><strong>${e.timeBR || '—'}</strong></td>
-          <td>${countryBadge}</td>
-          <td>${impBadge}</td>
-          <td class="left" style="white-space:normal;min-width:260px" title="${origTip}"><strong>${getNewsTitlePT(e)}</strong></td>
+          <td><strong>${fmtDateBR(e.data)}</strong></td>
+          <td>${e.ticker ? getTickerLogoHTML(e.ticker) + '<strong>' + e.ticker + '</strong>' : '—'}</td>
+          <td>${e.evento || 'Evento'}</td>
+          <td class="num"><span class="badge ${cls}">${faltam}</span></td>
+          <td class="left" style="white-space:normal;min-width:200px">${detalhe || '—'}</td>
         </tr>`;
-      }).join('');
+      }).join('')
+      : `<tr><td colspan="5" class="empty-row">${lastTime ? 'Nenhum evento futuro encontrado para os ativos monitorados.' : 'Clique em "🔄 Atualizar Agenda & Balanços" para buscar.'}</td></tr>`;
     }
 
-    async function fetchAgendaEBalancos(silent = false) {
+        async function fetchAgendaEBalancos(silent = false) {
       const st = $('#agendaStatusText');
-      if (st) st.textContent = 'Painel: agenda/balanços externos desativados (Fase 1).';
-      if (!silent) toast('Painel: agenda externa desativada.', 'info');
+      if (!cloudSecret) {
+        if (st) st.textContent = 'Faça login para consultar a agenda.';
+        if (!silent) toast('Faça login para consultar a agenda.', 'warn');
+        return;
+      }
+      const tickers = Object.keys(getMonitoredAssetsMap(state.ops.map(enrichOp))).sort();
+      if (st) st.textContent = '🔎 Buscando balanços e eventos…';
+      try {
+        const [resE, resC] = await Promise.all([
+          cloudCall('fetchEarningsB3', { tickers, daysEarnings: 90 }),
+          cloudCall('fetchEconomicCalendar', {})
+        ]);
+        const earnings = (resE && resE.earnings) || {};
+        const eventos = []
+          .concat(Array.isArray(resE?.eventos) ? resE.eventos : [])
+          .concat(Array.isArray(resC?.eventos) ? resC.eventos : []);
+        // Dedup manual x automático (mesma data+ticker+evento)
+        const vistos = new Set();
+        const eventosUnicos = eventos.filter(e => {
+          const k = [e.data, e.ticker, e.evento].join('|');
+          if (vistos.has(k)) return false;
+          vistos.add(k); return true;
+        });
+        noticiasCache = { fetchedAt: new Date().toISOString(), earnings };
+        agendaCache = {
+          fetchedAt: new Date().toISOString(), today: todayISO(), tomorrow: null,
+          source: (resE && resE.fonte) || 'fonte externa + manual',
+          events: eventosUnicos
+        };
+        try {
+          localStorage.setItem(FONTE_EXTERNA_CACHE_STORAGE, JSON.stringify(noticiasCache));
+          localStorage.setItem(AGENDA_CACHE_STORAGE, JSON.stringify(agendaCache));
+        } catch (e) {}
+        renderAll();
+        if (!silent) {
+          toast(eventosUnicos.length
+            ? `📆 Agenda atualizada: ${eventosUnicos.length} evento(s).`
+            : '📆 Agenda consultada: nenhum evento futuro na fonte (cobertura parcial — complete na aba _Agenda da planilha).', 'info');
+        }
+      } catch (err) {
+        if (st) st.textContent = '⚠️ Falha ao consultar a agenda: ' + err.message;
+        if (!silent) toast('⚠️ Falha na agenda: ' + err.message, 'error');
+      }
     }
 
         $('#btnFetchAgenda')?.addEventListener('click', () => fetchAgendaEBalancos(false));
