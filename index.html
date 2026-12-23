@@ -1940,8 +1940,8 @@
         <button class="nav-btn" id="btnSideConfigCloud" style="color:var(--cyan);display:none">
           <span class="nav-left">☁️ (desativado no painel)</span>
         </button>
-        <button class="nav-btn" id="btnSideChangePass" style="color:var(--yellow);display:none">
-          <span class="nav-left">🔑 (sem login no painel)</span>
+        <button class="nav-btn" id="btnSideChangePass" style="color:var(--yellow)">
+          <span class="nav-left">⚙️ Configurações</span>
         </button>
         <button class="nav-btn" id="btnSideSwapCalc" style="color:var(--cyan)">
           <span class="nav-left">🧮 Calculadora Nacional</span>
@@ -2016,6 +2016,56 @@
       </div>
       <div class="modal-footer">
         <button class="btn primary" id="btnCloudAuthSubmit">🔓 Entrar</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ===================== MODAL: CONFIGURAÇÕES ===================== -->
+  <div class="modal-backdrop" id="configModal" style="z-index:290">
+    <div class="modal" style="max-width:440px">
+      <div class="modal-header">
+        <h3>⚙️ Configurações</h3>
+        <button class="btn sm" id="btnCfgClose">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="cfgErr" style="display:none;margin-bottom:12px;padding:9px 11px;border-radius:8px;background:var(--red-bg);border:1px solid rgba(239,68,68,0.4);color:var(--red);font-size:12.5px;font-weight:600"></div>
+        <div class="field">
+          <label>Teto por ordem (R$)</label>
+          <div style="display:flex;gap:6px;align-items:center">
+            <input type="text" inputmode="decimal" id="cfgTetoOrdem" placeholder="Ex.: 3.000" style="flex:1" />
+            <button type="button" class="btn primary" id="btnCfgSalvarTeto">💾 Salvar teto</button>
+          </div>
+          <p class="muted" style="margin-top:6px;font-size:12px">Valor máximo de cada ordem. A quantidade das operações novas respeita esse teto na hora.</p>
+        </div>
+        <hr style="border:none;border-top:1px solid var(--border);margin:16px 0" />
+        <p class="muted" style="margin-bottom:12px;font-size:12.5px">
+          🔑 <strong>Trocar a senha de entrada.</strong> A nova senha passa a valer em todos os seus aparelhos.
+        </p>
+        <div class="field">
+          <label>Senha atual</label>
+          <div style="display:flex;gap:6px;align-items:center">
+            <input type="password" id="cfgSenhaAtual" placeholder="Digite a senha atual..." autocomplete="current-password" style="flex:1" />
+            <button type="button" class="btn sm" id="btnToggleCfgSenhaAtual" title="Mostrar/Ocultar senha">👁️</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>Nova senha (mínimo 8 caracteres)</label>
+          <div style="display:flex;gap:6px;align-items:center">
+            <input type="password" id="cfgSenhaNova" placeholder="Digite a nova senha..." autocomplete="new-password" style="flex:1" />
+            <button type="button" class="btn sm" id="btnToggleCfgSenhaNova" title="Mostrar/Ocultar senha">👁️</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>Confirmar nova senha</label>
+          <div style="display:flex;gap:6px;align-items:center">
+            <input type="password" id="cfgSenhaConfirma" placeholder="Repita a nova senha..." autocomplete="new-password" style="flex:1" />
+            <button type="button" class="btn sm" id="btnToggleCfgSenhaConfirma" title="Mostrar/Ocultar senha">👁️</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn primary" id="btnCfgTrocarSenha">🔑 Alterar senha</button>
       </div>
     </div>
   </div>
@@ -2394,7 +2444,7 @@
               <span class="badge badge-muted" id="dadosPriceCountBadge" title="Ativos com preço atual preenchido">Preços: 0/0</span>
               <span class="badge badge-muted" id="dadosVolCountBadge" title="Ativos com volatilidade semanal preenchida">Volatilidade: 0/0</span>
               <span class="badge badge-muted" id="dadosLogoCountBadge" title="Ativos com logo preenchido">Logos: 0/0</span>
-              <span class="badge badge-muted" id="dadosMarginCountBadge" title="Clique em &quot;📊 Atualizar Margens&quot; para baixar a tabela da B3">Teto por ordem: R$ 3.000</span>
+              <span class="badge badge-muted" id="dadosMarginCountBadge" title="Clique para alterar o teto por ordem" style="cursor:pointer" onclick="openConfigModal()">Teto por ordem: R$ 3.000</span>
             </div>
             <div class="actions">
               <input type="text" id="dadosSearch" placeholder="🔍 Filtrar ticker..." style="width:170px" />
@@ -2885,6 +2935,7 @@
       fileName: 'Mercado à Vista — Controle (planilha)',
       capitalInicial: 10000,
       riscoPadrao: 100,
+      tetoFinanceiro: 3000,   // teto por ordem (R$), editável em Configurações
       fonteExternaKey: '',
       ops: [],        // array of { id, entrei, dataEntrada, dataSaida, ativo, tipo, qtd, spread, entrada, saida, gain, loss, stopIni, obs }
       financeiro: MONTHS.map(m => ({ mes: m, aportes: 0, saques: 0, obs: '' })),
@@ -3419,7 +3470,7 @@
       let latestTs = null;
       let latestTicker = '';
       Object.entries(state.dados || {}).forEach(([tk, d]) => {
-        if (toNum(d?.atrSemanal) > 0 && d?.atrUpdatedAt) {
+        if (!ehIndiceNaoOperavel(tk) && toNum(d?.atrSemanal) > 0 && d?.atrUpdatedAt) {
           const ts = Number(d.atrUpdatedAt);
           if (isFinite(ts) && ts > 0 && (!latestTs || ts > latestTs)) {
             latestTs = ts;
@@ -3489,8 +3540,13 @@
       return map[clean] || clean.replace(/\./g, '-');
     }
 
+    const INDICES_NAO_OPERAVEIS = new Set(['IBOV', 'USDBRL', 'IFIX']);
+    function ehIndiceNaoOperavel(tk) {
+      return INDICES_NAO_OPERAVEIS.has(String(tk || '').trim().toUpperCase());
+    }
+
     function getWeeklyAtr(ativo) {
-      if (!ativo) return null;
+      if (!ativo || ehIndiceNaoOperavel(ativo)) return null;
       const key = String(ativo).trim().toUpperCase();
       const val = toNum(state.dados[key]?.atrSemanal);
       return (val !== null && val > 0) ? val : null;
@@ -3564,7 +3620,7 @@
     const brokenLogoUrls = new Set();
 
     function getValidLogoUrl(ativo) {
-      if (!ativo) return '';
+      if (!ativo || ehIndiceNaoOperavel(ativo)) return '';
       const key = String(ativo).trim().toUpperCase();
       const rawUrl = String(state.dados[key]?.logo || '').trim();
       if (rawUrl && rawUrl !== '-' && /^https?:\/\//i.test(rawUrl) && !brokenLogoUrls.has(rawUrl)) return rawUrl;
@@ -3661,6 +3717,7 @@
       }
     }
     async function fetchLogoForTicker(rawTicker, { force = false } = {}) {
+      if (ehIndiceNaoOperavel(rawTicker)) return false; // índice não tem logo
       // logo é por padrão de URL (sem API/token): basta o ticker ser B3
       return Boolean(logoBaseTicker(rawTicker));
     }
@@ -3700,7 +3757,7 @@
 
     async function fetchWeeklyAtrForTicker(rawTicker, opts = {}) {
       const tk = String(rawTicker || '').trim().toUpperCase();
-      if (!tk || !cloudSecret) return null;
+      if (!tk || ehIndiceNaoOperavel(tk) || !cloudSecret) return null; // índice não tem volatilidade
       try {
         const res = await cloudCall('fetchWeeklyAtr', { ticker: tk });
         const atr = toNum(res.atrPct);
@@ -3918,7 +3975,7 @@
     // ===== MERCADO À VISTA (B3 fracionário) — regras fechadas em 23/12/2026 =====
     const TAXA_PONTA = 0.0003;      // 0,0300% por ponta
     const RISCO_TETO = 100;           // risco bruto máximo (R$), sem taxas
-    const ORDEM_TETO = 3000;          // teto financeiro por ordem (R$)
+    function ordemTeto() { const v = toNum(state.tetoFinanceiro); return (v !== null && v > 0) ? v : 3000; } // teto por ordem configurável (R$)
     const _r2 = v => Math.round(v * 100) / 100;
     function nOrdensDe(qtd) { return qtd > 0 ? Math.ceil(qtd / 99) : 0; }
     function corretagemTotalDe(qtd, corretagemOrdem) {
@@ -3936,7 +3993,7 @@
       const stop = _r2(stp0);
       const dist = _r2(Math.abs(entrada - stop)); // centavos: evita float (ex.: 0,80 -> 124)
       if (dist <= 0 || entrada <= 0) return null;
-      const qtd = Math.min(Math.floor((RISCO_TETO + 1e-9) / dist), Math.floor((ORDEM_TETO + 1e-9) / entrada));
+      const qtd = Math.min(Math.floor((RISCO_TETO + 1e-9) / dist), Math.floor((ordemTeto() + 1e-9) / entrada));
       if (qtd < 1) return { entrada, stop, dist, qtd: 0, gain: null, riscoBruto: 0, lucroLiquido: null, taxaTotal: null, valorOrdem: 0, ordens: [], corretagemOrdem: corrOrdem, corretagemTotal: 0, nOrdens: 0 };
       const riscoBruto = dist * qtd;
       const corretagemTotal = corretagemTotalDe(qtd, corrOrdem);
@@ -3956,7 +4013,7 @@
                corretagemOrdem: corrOrdem, corretagemTotal, nOrdens: nOrdensDe(qtd),
                riscoTotalStop: riscoBruto + (entrada + stop) * qtd * TAXA_PONTA + corretagemTotal,
                valorOrdem: entrada * qtd, ordens,
-               tetoFinanceiro: Math.floor((ORDEM_TETO + 1e-9) / entrada) < Math.floor((RISCO_TETO + 1e-9) / dist) };
+               tetoFinanceiro: Math.floor((ordemTeto() + 1e-9) / entrada) < Math.floor((RISCO_TETO + 1e-9) / dist) };
     }
     function fmtQtdOrdens(q) {
       const n = Math.round(Number(q) || 0);
@@ -3991,7 +4048,7 @@
       let qtdIdeal = null;
       if (entrada !== null && entrada > 0 && refStop !== null) {
         const distRef = Math.round(Math.abs(entrada - refStop) * 100) / 100;
-        if (distRef > 0) qtdIdeal = Math.min(Math.floor((RISCO_TETO + 1e-9) / distRef), Math.floor((ORDEM_TETO + 1e-9) / entrada));
+        if (distRef > 0) qtdIdeal = Math.min(Math.floor((RISCO_TETO + 1e-9) / distRef), Math.floor((ordemTeto() + 1e-9) / entrada));
       }
 
       // Swap Diário (col O) & Swap Total (col P)
@@ -5656,7 +5713,7 @@
     function renderDados() {
       const q = ($('#dadosSearch').value || '').trim().toUpperCase();
       const keys = Object.keys(state.dados).sort().filter(k => !q || k.includes(q));
-      const excludedIndices = new Set(['USATEC', 'USA500', 'USAIND']);
+      const excludedIndices = new Set(['IBOV', 'USDBRL', 'IFIX', 'USATEC', 'USA500', 'USAIND']);
       const totalCount = keys.length;
       let filledPriceCount = 0;
       let volTotalCount = 0;
@@ -5699,7 +5756,7 @@
       }
       const marginBadge = $('#dadosMarginCountBadge');
       if (marginBadge) {
-        marginBadge.textContent = 'Teto por ordem: R$ 3.000';
+        marginBadge.textContent = 'Teto por ordem: ' + fmtBRL(ordemTeto()).replace(/,00$/, '');
         marginBadge.className = 'badge ' + (
           volTotalCount > 0 && filledMarginCount === volTotalCount
             ? 'badge-green'
@@ -5738,7 +5795,7 @@
           <td>${getTickerLogoHTML(k)}<strong>${k}</strong></td>
           <td class="num"><input type="number" step="0.01" value="${d.preco ?? ''}" style="width:120px;text-align:center" onchange="updateTickerPrice('${k}', this.value)" /></td>
           <td class="num ${valCls(v)}">${v !== null ? `${v > 0 ? '+' : ''}${fmt(v, 2)}%` : '—'}</td>
-          <td class="num"><input type="number" step="0.01" value="${atrVal !== null ? atrVal : ''}" placeholder="—" style="width:92px;text-align:center" title="Volatilidade semanal em % (ATR 14)" onchange="updateTickerAtr('${k}', this.value)" /></td>
+          <td class="num">${excludedIndices.has(k) ? '<span class="muted" title="Índice: sem volatilidade">—</span>' : `<input type="number" step="0.01" value="${atrVal !== null ? atrVal : ''}" placeholder="—" style="width:92px;text-align:center" title="Volatilidade semanal em % (ATR 14)" onchange="updateTickerAtr('${k}', this.value)" />`}</td>
           <td>
             <div class="row-actions">
               ${!excludedIndices.has(k) ? `<button class="btn sm" title="Zerar alertas apenas de ${k} (Navegador + alertas externos)" onclick="resetAlertsForTicker('${k}')">🔄</button>` : ''}
@@ -5750,7 +5807,7 @@
     }
 
     function refreshTickersDatalist() {
-      $('#tickersList').innerHTML = Object.keys(state.dados).sort().map(k => `<option value="${k}">`).join('');
+      $('#tickersList').innerHTML = Object.keys(state.dados).sort().filter(k => !ehIndiceNaoOperavel(k)).map(k => `<option value="${k}">`).join('');
     }
 
     // =========================================================================
@@ -5782,6 +5839,7 @@
     }
 
     function updateTickerAtr(ticker, val) {
+      if (ehIndiceNaoOperavel(ticker)) return; // índice não tem volatilidade
       const n = toNum(val);
       if (state.dados[ticker]) {
         state.dados[ticker].atrSemanal = (n !== null && n > 0) ? n : null;
@@ -6318,7 +6376,7 @@
         const valorOrdem = (entrada !== null && qtd !== null) ? entrada * qtd : null;
         pvMarg.textContent = valorOrdem !== null ? fmtBRL(valorOrdem) : '—';
         pvMarg.className = 'cp-val' + (valorOrdem !== null ? '' : ' muted');
-        pvMarg.title = calc && calc.tetoFinanceiro ? 'Quantidade limitada pelo teto financeiro de R$ 3.000' : '';
+        pvMarg.title = calc && calc.tetoFinanceiro ? 'Quantidade limitada pelo teto por ordem de ' + fmtBRL(ordemTeto()) : '';
       }
       const pvViab = $('#pvViabilidade');
       if (pvViab) {
@@ -6973,6 +7031,7 @@
       state.fileName = remote.fileName || 'Mercado à Vista — Controle';
       if (toNum(remote.capitalInicial) > 0) state.capitalInicial = toNum(remote.capitalInicial);
       if (toNum(remote.riscoPadrao) > 0) state.riscoPadrao = toNum(remote.riscoPadrao);
+      if (toNum(remote.tetoFinanceiro) > 0) state.tetoFinanceiro = toNum(remote.tetoFinanceiro);
       state.ops = (remote.ops || []).map((o, i) => ({
         id: i + 1,
         entrei: o.entrei || '',
@@ -6998,11 +7057,12 @@
       });
       state.dados = {};
       Object.entries(remote.dados || {}).forEach(([tk, d]) => {
+        const ehIdx = ehIndiceNaoOperavel(tk);
         state.dados[tk.toUpperCase()] = {
           preco: toNum(d.preco), variacao: toNum(d.variacao) || 0,
-          atrSemanal: toNum(d.atrSemanal),
+          atrSemanal: ehIdx ? null : toNum(d.atrSemanal),
           atrUpdatedAt: d.atrUpdatedAt ? (Date.parse(_dataParaISO(d.atrUpdatedAt)) || null) : null,
-          logo: d.logo || '', nome: d.nome || '',
+          logo: ehIdx ? '' : (d.logo || ''), nome: d.nome || '',
           abertura: toNum(d.abertura), maximaDia: toNum(d.maximaDia),
           minimaDia: toNum(d.minimaDia), fechAnterior: toNum(d.fechAnterior),
           quoteTime: null, fonte: d.fonte || ''
@@ -7057,11 +7117,12 @@
       ]);
       const dados = {};
       Object.entries(state.dados || {}).forEach(([tk, d]) => {
+        const ehIdx = ehIndiceNaoOperavel(tk);
         dados[tk] = {
           preco: toNum(d.preco), variacao: toNum(d.variacao) || 0,
-          atrSemanal: toNum(d.atrSemanal),
-          atrUpdatedAt: d.atrUpdatedAt ? new Date(d.atrUpdatedAt).toISOString().slice(0, 10) : '',
-          logo: d.logo || '', nome: d.nome || '',
+          atrSemanal: ehIdx ? null : toNum(d.atrSemanal),
+          atrUpdatedAt: (!ehIdx && d.atrUpdatedAt) ? new Date(d.atrUpdatedAt).toISOString().slice(0, 10) : '',
+          logo: ehIdx ? '' : (d.logo || ''), nome: d.nome || '',
           abertura: toNum(d.abertura), maximaDia: toNum(d.maximaDia),
           minimaDia: toNum(d.minimaDia), fechAnterior: toNum(d.fechAnterior),
           updatedAt: new Date().toISOString(), fonte: d.fonte || ''
@@ -7070,6 +7131,7 @@
       return {
         capitalInicial: state.capitalInicial,
         riscoPadrao: state.riscoPadrao,
+        tetoFinanceiro: ordemTeto(),
         opsRows, finRows, dados
       };
     }
@@ -7173,6 +7235,77 @@
       }
     }
 
+    // ---------- Configurações: teto por ordem + trocar senha ----------
+    function cfgErro(msg) {
+      const err = document.getElementById('cfgErr');
+      if (err) { err.style.display = msg ? 'block' : 'none'; err.textContent = msg || ''; }
+    }
+    function openConfigModal() {
+      cfgErro('');
+      const teto = document.getElementById('cfgTetoOrdem');
+      if (teto) teto.value = String(ordemTeto()).replace('.', ',');
+      ['cfgSenhaAtual', 'cfgSenhaNova', 'cfgSenhaConfirma'].forEach(id => {
+        const el = document.getElementById(id); if (el) { el.value = ''; el.type = 'password'; }
+      });
+      document.getElementById('configModal')?.classList.add('open');
+    }
+    function closeConfigModal() {
+      document.getElementById('configModal')?.classList.remove('open');
+    }
+    function salvarTetoOrdem() {
+      const v = toNum(document.getElementById('cfgTetoOrdem')?.value);
+      if (v === null || v <= 0) { cfgErro('Informe um teto por ordem válido, maior que zero (ex.: 3.000 ou 5000).'); return; }
+      state.tetoFinanceiro = Math.round(v * 100) / 100;
+      cfgErro('');
+      markDirty();           // agenda salvamento na planilha (payload.tetoFinanceiro)
+      renderAll();           // quantidades e previews já usam o novo teto
+      renderDados();         // badge do teto na aba Dados atualiza na hora
+      toast('✅ Teto por ordem agora é ' + fmtBRL(state.tetoFinanceiro) + '.');
+    }
+    async function trocarSenha() {
+      const atual = document.getElementById('cfgSenhaAtual')?.value || '';
+      const nova = document.getElementById('cfgSenhaNova')?.value || '';
+      const confirma = document.getElementById('cfgSenhaConfirma')?.value || '';
+      let salva = '';
+      try { salva = localStorage.getItem('mercado_a_vista_secret') || ''; } catch (e) {}
+      if (!atual || atual !== (salva || cloudSecret)) { cfgErro('Senha atual incorreta. Confira e tente de novo.'); return; }
+      if (nova.length < 8) { cfgErro('A nova senha precisa ter no mínimo 8 caracteres.'); return; }
+      if (nova !== confirma) { cfgErro('A confirmação não bate com a nova senha.'); return; }
+      if (nova === atual) { cfgErro('A nova senha é igual à atual. Escolha outra.'); return; }
+      const btn = document.getElementById('btnCfgTrocarSenha');
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ Trocando…'; }
+      try {
+        await cloudCall('changePassword', { newSecret: nova });
+        cloudSecret = nova;
+        try { localStorage.setItem('mercado_a_vista_secret', nova); } catch (e) {}
+        cfgErro('');
+        ['cfgSenhaAtual', 'cfgSenhaNova', 'cfgSenhaConfirma'].forEach(id => {
+          const el = document.getElementById(id); if (el) el.value = '';
+        });
+        toast('🔑 Senha alterada com sucesso! Nos outros aparelhos, use a nova senha.');
+        closeConfigModal();
+      } catch (err) {
+        cfgErro('Não consegui trocar a senha: ' + err.message + ' Nada foi alterado.');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '🔑 Alterar senha'; }
+      }
+    }
+    function wireConfigModal() {
+      document.getElementById('btnSideChangePass')?.addEventListener('click', openConfigModal);
+      document.getElementById('btnCfgClose')?.addEventListener('click', closeConfigModal);
+      document.getElementById('btnCfgSalvarTeto')?.addEventListener('click', salvarTetoOrdem);
+      document.getElementById('btnCfgTrocarSenha')?.addEventListener('click', trocarSenha);
+      document.getElementById('cfgTetoOrdem')?.addEventListener('keydown', e => { if (e.key === 'Enter') salvarTetoOrdem(); });
+      document.getElementById('cfgSenhaConfirma')?.addEventListener('keydown', e => { if (e.key === 'Enter') trocarSenha(); });
+      [['btnToggleCfgSenhaAtual', 'cfgSenhaAtual'], ['btnToggleCfgSenhaNova', 'cfgSenhaNova'],
+       ['btnToggleCfgSenhaConfirma', 'cfgSenhaConfirma']].forEach(([b, i]) => {
+        document.getElementById(b)?.addEventListener('click', () => {
+          const el = document.getElementById(i);
+          if (el) el.type = el.type === 'password' ? 'text' : 'password';
+        });
+      });
+    }
+
     // ---------- Login ----------
     function mostrarLogin(erro = '') {
       const modal = document.getElementById('cloudAuthModal');
@@ -7197,6 +7330,7 @@
     }
 
     async function restoreSavedHandlesAndAuto() {
+      wireConfigModal();
       // Página abre SEM dados: só carrega após o login.
       state.ops = []; state.dados = {};
       const btn = document.getElementById('btnCloudAuthSubmit');
