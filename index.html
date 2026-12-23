@@ -6938,7 +6938,7 @@
     // =========================================================================
     // PAINEL FUNCIONAL — login + sincronização com o Web App (Apps Script)
     // A URL não é segredo (igual ao internacional); quem protege é a senha,
-    // guardada só em memória/sessionStorage da aba, nunca no código.
+    // guardada no localStorage do navegador (igual ao internacional), nunca no código.
     // =========================================================================
     const WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbxs0RR3kteyYhjHaCAjDcytxs2igbGNPLVO4p39jGb-sAvcg0hL9c1cB9Qv0xYWq1yu/exec';
     let cloudSecret = '';
@@ -7187,7 +7187,7 @@
       const remote = await cloudCall('loadStateFromSheet');
       aplicarEstadoRemoto(remote);
       cloudLoaded = true;
-      try { sessionStorage.setItem('mercado_a_vista_secret', senha); } catch (e) {}
+      try { localStorage.setItem('mercado_a_vista_secret', senha); } catch (e) {}
       document.getElementById('cloudAuthModal')?.classList.remove('open');
       showApp();
       renderAll();
@@ -7209,7 +7209,7 @@
           await tentarLogin(senha);
         } catch (err) {
           cloudSecret = ''; cloudLoaded = false;
-          try { sessionStorage.removeItem('mercado_a_vista_secret'); } catch (e) {}
+          try { localStorage.removeItem('mercado_a_vista_secret'); } catch (e) {}
           mostrarLogin(err.message && err.message.includes('Senha')
             ? 'Senha inválida. Confira e tente de novo.'
             : 'Não consegui conectar: ' + err.message);
@@ -7223,10 +7223,10 @@
         input.type = input.type === 'password' ? 'text' : 'password';
       });
       let salva = '';
-      try { salva = sessionStorage.getItem('mercado_a_vista_secret') || ''; } catch (e) {}
+      try { salva = localStorage.getItem('mercado_a_vista_secret') || ''; } catch (e) {}
       if (salva) {
         try { await tentarLogin(salva); return; }
-        catch (e) { cloudSecret = ''; try { sessionStorage.removeItem('mercado_a_vista_secret'); } catch (err) {} }
+        catch (e) { cloudSecret = ''; try { localStorage.removeItem('mercado_a_vista_secret'); } catch (err) {} }
       }
       mostrarLogin();
     }
