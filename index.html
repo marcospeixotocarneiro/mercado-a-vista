@@ -1949,6 +1949,12 @@
         <button class="nav-btn" id="btnSideTestAlert" style="color:var(--orange)">
           <span class="nav-left">🔔 Testar Alerta (Som/Win)</span>
         </button>
+        <button class="nav-btn" id="btnSideExportXlsx" style="color:var(--muted)">
+          <span class="nav-left">⬇️ Exportar Cópia (.xlsx)</span>
+        </button>
+        <button class="nav-btn" id="btnSideImportXlsx" style="color:var(--muted)">
+          <span class="nav-left">📂 Abrir Base (.xlsx)</span>
+        </button>
         <button class="nav-btn" id="btnSideExport" style="color:var(--muted)">
           <span class="nav-left">💾 Salvar na planilha agora</span>
         </button>
@@ -1969,7 +1975,7 @@
           <button class="btn" id="btnThemeTop" title="Alternar entre tema claro e escuro">🌙 Escuro</button>
           <button class="btn primary" id="btnNewOpTop" style="display:none">➕ Nova Operação</button>
           <button class="btn cyan" id="btnImportPricesTop" style="display:none" title="Buscar cotações no Yahoo (atraso de ~15 min)">📡 Atualizar cotações</button>
-          <button class="btn" id="btnAutoPricesTop" style="display:none" title="Atualizar cotações automaticamente a cada 5 minutos">⏱️ Auto 5m: OFF</button>
+          <button class="btn" id="btnAutoPricesTop" style="display:none" title="Atualização de dados a cada 2 minutos (estado da planilha + cotações; adia se houver edição aberta)">⏱️ Auto 2m: OFF</button>
           <button class="btn auto-on" id="btnSoundTop" style="display:none" title="Ligar/desligar alertas sonoros e notificações do Windows">🔔 Som: ON</button>
           <button class="btn auto-on" id="btnalertas externosTop" style="display:none" title="Ligar/desligar alertas automáticos no alertas externos"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" style="flex-shrink:0;vertical-align:middle"><circle cx="12" cy="12" r="12" fill="#26A5E4"/><path fill="#fff" d="M17.57 7.18c.18-.74-.27-1.03-.76-.85L5.72 10.6c-.75.29-.74.71-.13.9l2.84.89 6.59-4.16c.31-.2.6-.09.36.12l-5.34 4.82-.2 2.99c.29 0 .42-.13.59-.29l1.41-1.37 2.93 2.16c.54.3.93.14 1.06-.5l1.74-8.98z"/></svg><span>alertas externos: ON</span></button>
           <button class="btn" id="btnResetAlertsTop" style="display:none" title="Zerar memória local de alertas para disparar novamente os níveis atingidos">🔄 Zerar Alertas</button>
@@ -2396,7 +2402,7 @@
                   <tr>
                     <th>Mês</th><th class="num">Aportes (R$)</th><th class="num">Saques (R$)</th>
                     <th class="num">Fluxo Líq. (R$)</th><th class="num">Res. Trades (R$)</th>
-                    <th class="num">Saldo Final (R$)</th><th class="num">ROI Mês %</th><th>Observações</th>
+                    <th class="num">Saldo Final (R$)</th><th class="num">ROI Mês %</th><th class="num">Taxas do Mês (R$)</th><th class="num">IR Provisionado (R$)</th><th>Observações</th>
                   </tr>
                 </thead>
                 <tbody></tbody>
@@ -2452,7 +2458,7 @@
             <div class="actions">
               <input type="text" id="dadosSearch" placeholder="🔍 Filtrar ticker..." style="width:170px" />
               <button class="btn" id="btnFetchMargins" style="display:none" title="">📊 Margens</button>
-              <button class="btn" id="btnFetchMissingLogos" style="display:none" title="">🖼️ Logos</button>
+              <button class="btn" id="btnFetchMissingLogos" title="Buscar logos faltantes dos ativos (brapi → FMP; salva na coluna Logo da aba Dados)">🖼️ Buscar Logos</button>
               <button class="btn" id="btnFetchPendingAtr" title="Atualizar volatilidade semanal em sequência para os ativos Aguardando Entrada (em branco ou > 6 dias / obrigatório no sábado)">🔋 Volatilidade (Pendentes)</button>
               <button class="btn primary" id="btnAddTicker">➕ Novo Ativo</button>
             </div>
@@ -2523,6 +2529,13 @@
           <div class="section">
             <div class="section-head">
               <div class="section-title">🔥 3. Calendário Econômico — Brasil e EUA (próximos 14 dias • alto impacto)</div>
+              <div class="pills" id="agendaFilterPills" style="margin-top:8px">
+                <button class="pill active" data-afilter="all">Todos</button>
+                <button class="pill" data-afilter="US"><svg width="16" height="11" viewBox="0 0 20 14" style="border-radius:2px;vertical-align:-1px;margin-right:4px"><rect width="20" height="14" fill="#fff"/><g fill="#B22234"><rect y="0" width="20" height="1.08"/><rect y="2.15" width="20" height="1.08"/><rect y="4.31" width="20" height="1.08"/><rect y="6.46" width="20" height="1.08"/><rect y="8.62" width="20" height="1.08"/><rect y="10.77" width="20" height="1.08"/><rect y="12.92" width="20" height="1.08"/></g><rect width="9" height="7.54" fill="#3C3B6E"/></svg>EUA</button>
+                <button class="pill" data-afilter="BR"><svg width="16" height="11" viewBox="0 0 20 14" style="border-radius:2px;vertical-align:-1px;margin-right:4px"><rect width="20" height="14" fill="#009739"/><polygon points="10,1.5 18.5,7 10,12.5 1.5,7" fill="#FEDD00"/><circle cx="10" cy="7" r="2.8" fill="#012169"/></svg>Brasil</button>
+                <button class="pill" data-afilter="today">Hoje</button>
+                <button class="pill" data-afilter="tomorrow">Amanhã</button>
+              </div>
             </div>
             <div class="table-wrap">
               <table id="tblCalendarioEconomico">
@@ -3207,8 +3220,8 @@
         return utc.getFullYear() + '-' + String(utc.getMonth()+1).padStart(2,'0') + '-' + String(utc.getDate()).padStart(2,'0');
       }
       if (typeof v === 'number') {
-        const d = XLSX.SSF.parse_date_code(v);
-        if (d) return `${d.y}-${String(d.m).padStart(2,'0')}-${String(d.d).padStart(2,'0')}`;
+        const d = new Date(Date.UTC(1899, 11, 30) + Math.floor(v) * 86400000);
+        return d.toISOString().slice(0, 10);
       }
       const s = String(v).trim();
       if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0,10);
@@ -3814,7 +3827,108 @@
       // logo é por padrão de URL (sem API/token): basta o ticker ser B3
       return Boolean(logoBaseTicker(rawTicker));
     }
-    async function fetchMissingLogos({ silent = false, maxBatch = 25 } = {}) { return 0; }
+    // ---------- Buscar Logos em lote — igual ao internacional ----------
+    // Nacional: sem chave/API. Testa carregar brapi (SVG) e depois FMP (PNG
+    // .SA); quem carregar é gravado na coluna Logo da aba Dados. Sem logo nas
+    // duas fontes, grava '-' (já consultado) e a tela cai para as iniciais.
+    function testarCarregarImagem(url, timeoutMs = 6000) {
+      return new Promise(resolve => {
+        if (!url) return resolve(false);
+        const img = new Image();
+        let done = false;
+        const finish = ok => { if (!done) { done = true; resolve(ok); } };
+        img.onload = () => finish(true);
+        img.onerror = () => finish(false);
+        setTimeout(() => finish(false), timeoutMs);
+        img.referrerPolicy = 'no-referrer';
+        img.src = url;
+      });
+    }
+
+    async function fetchMissingLogos({ silent = false, maxBatch = 25 } = {}) {
+      if (isBatchFetchingLogos) {
+        if (!silent) toast('⏳ Busca de logos já está em andamento...', 'info');
+        return 0;
+      }
+      const needsLogo = (tk) => {
+        if (!tk || ehIndiceNaoOperavel(tk) || !logoBaseTicker(tk)) return false;
+        const lg = String(state.dados[tk]?.logo || '').trim();
+        if (lg === '-') return false; // já consultado, sem logo nas fontes
+        if (lg && /^https?:\/\//i.test(lg) && !brokenLogoUrls.has(lg)) return false;
+        return true;
+      };
+      const enriched = state.ops.map(enrichOp);
+      const priority = [];
+      const seen = new Set();
+      const addTk = (arr, tk) => {
+        const clean = String(tk || '').trim().toUpperCase();
+        if (!clean || seen.has(clean) || !needsLogo(clean)) return;
+        seen.add(clean);
+        arr.push(clean);
+      };
+      enriched.filter(o => o.isOpen).forEach(o => addTk(priority, o.ativo));
+      enriched.filter(o => o.isPending).forEach(o => addTk(priority, o.ativo));
+      const rest = [];
+      Object.keys(state.dados || {}).sort().forEach(tk => addTk(rest, tk));
+      const allMissing = [...priority, ...rest];
+      if (!allMissing.length) {
+        if (!silent) toast('✅ Todos os ativos já tiveram o logo consultado!', 'info');
+        return 0;
+      }
+      const queue = allMissing.slice(0, maxBatch);
+      const remainingAfter = allMissing.length - queue.length;
+      isBatchFetchingLogos = true;
+      const btn = $('#btnFetchMissingLogos');
+      const prevTxt = btn ? btn.textContent : '';
+      let foundCount = 0;
+      let checkedCount = 0;
+      try {
+        const chunkSize = 5;
+        for (let i = 0; i < queue.length; i += chunkSize) {
+          const chunk = queue.slice(i, i + chunkSize);
+          if (btn) {
+            btn.disabled = true;
+            btn.textContent = `⏳ Logos ${Math.min(i + chunk.length, queue.length)}/${queue.length}...`;
+          }
+          const results = await Promise.all(chunk.map(async tk => {
+            const url1 = logoUrlPadrao(tk, 1);
+            if (await testarCarregarImagem(url1)) return { tk, url: url1 };
+            const url2 = logoUrlPadrao(tk, 2);
+            if (await testarCarregarImagem(url2)) return { tk, url: url2 };
+            return { tk, url: '' };
+          }));
+          for (const r of results) {
+            checkedCount++;
+            state.dados[r.tk] = { ...(state.dados[r.tk] || {}), logo: r.url || '-' };
+            if (r.url) {
+              foundCount++;
+              brokenLogoUrls.delete(r.url);
+            }
+          }
+          if (i + chunkSize < queue.length) {
+            await new Promise(r => setTimeout(r, 350));
+          }
+        }
+        if (checkedCount > 0) {
+          markDirty();
+          renderAll();
+        }
+        if (!silent) {
+          if (remainingAfter > 0) {
+            toast(`🖼️ ${foundCount} logo(s) carregado(s) (restam ${remainingAfter}). Clique novamente para continuar.`);
+          } else {
+            toast(`🖼️ ${foundCount} logo(s) carregado(s) de ${checkedCount} verificado(s)!`);
+          }
+        }
+      } finally {
+        isBatchFetchingLogos = false;
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = prevTxt || '🖼️ Buscar Logos';
+        }
+      }
+      return foundCount;
+    }
 
         function calcWilderAtr14Pct(highs, lows, closes) {
       const bars = [];
@@ -3864,8 +3978,95 @@
       const val = toNum(state.dados[tk]?.atrSemanal);
       return (val !== null && val > 0) ? val : null;
     }
-    async function fetchAtrForPendingOps(opts = {}) { return 0; }
-    function maybeAutoFetchPendingVol() {}
+    // ---------- Volatilidade (Pendentes) em lote — igual ao internacional ----------
+    // Fila: Aguardando Entrada vencidos primeiro + até 10 outros da base.
+    // Vencido = em branco, sem data, > 6 dias (sábado: outro dia e >= 5 dias).
+    let pendingVolAutoRan = false;
+    let isBatchFetchingPendingVol = false;
+    const VOL_EXTRA_BATCH_SIZE = 10;
+
+    async function fetchAtrForPendingOps(opts = {}) {
+      const silent = Boolean(opts.silent);
+      const force = opts.force !== undefined ? Boolean(opts.force) : false;
+      const allowSaturdayCycle = opts.allowSaturdayCycle !== undefined ? Boolean(opts.allowSaturdayCycle) : isSaturdayInSP();
+      const extraBatchSize = opts.extraBatchSize !== undefined ? Number(opts.extraBatchSize) : VOL_EXTRA_BATCH_SIZE;
+      if (isBatchFetchingPendingVol) return 0;
+
+      const pendingDue = [...new Set(
+        state.ops.map(enrichOp).filter(o => o.isPending && o.ativo).map(o => o.ativo)
+      )].filter(tk => !ehIndiceNaoOperavel(tk) && needsVolUpdate(state.dados[tk], { force, allowSaturdayCycle }));
+      const pendingSet = new Set(pendingDue);
+      const otherDue = Object.keys(state.dados || {})
+        .sort()
+        .filter(tk => !ehIndiceNaoOperavel(tk) && !pendingSet.has(tk) && needsVolUpdate(state.dados[tk], { force, allowSaturdayCycle }))
+        .slice(0, Math.max(0, extraBatchSize));
+      const queueTickers = [...pendingDue, ...otherDue];
+
+      if (!queueTickers.length) {
+        if (!silent) {
+          const satMsg = isSaturdayInSP() ? ' (todos já atualizados neste sábado ou dentro de 6 dias)' : ' (todos atualizados há menos de 6 dias)';
+          toast(`Nenhuma volatilidade precisa ser atualizada${satMsg}.`, 'info');
+        }
+        return 0;
+      }
+
+      isBatchFetchingPendingVol = true;
+      const btn = $('#btnFetchPendingAtr');
+      const prevTxt = btn ? btn.textContent : '';
+      let okCount = 0;
+      try {
+        for (let idx = 0; idx < queueTickers.length; idx++) {
+          const tk = queueTickers[idx];
+          if (btn) {
+            btn.disabled = true;
+            btn.textContent = `⏳ ${idx + 1}/${queueTickers.length} (${tk})...`;
+          }
+          const antesTs = Number(state.dados[tk]?.atrUpdatedAt || 0);
+          const val = await fetchWeeklyAtrForTicker(tk, { force: true, recordRun: false });
+          const depoisTs = Number(state.dados[tk]?.atrUpdatedAt || 0);
+          if (val !== null && depoisTs > antesTs) okCount++;
+          if (idx < queueTickers.length - 1) {
+            await new Promise(r => setTimeout(r, 350));
+          }
+        }
+        if (okCount > 0) {
+          recordVolRunInfo(okCount, queueTickers[queueTickers.length - 1]);
+          renderAll();
+        }
+        if (!silent) {
+          if (okCount > 0) {
+            const extraMsg = otherDue.length ? ` (${pendingDue.length} pendente(s) + ${otherDue.length} da base)` : '';
+            toast(`🔋 Volatilidade semanal atualizada para ${okCount}/${queueTickers.length} ativo(s)${extraMsg}!`);
+          } else {
+            toast('Não foi possível obter a volatilidade semanal agora. Você pode preenchê-la na coluna Volatilidade Sem. (%).', 'warn');
+          }
+        }
+      } finally {
+        isBatchFetchingPendingVol = false;
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = prevTxt || '🔋 Volatilidade (Pendentes)';
+        }
+      }
+      return okCount;
+    }
+
+    function maybeAutoFetchPendingVol() {
+      if (pendingVolAutoRan || isBatchFetchingPendingVol) return;
+      if ($('#content')?.style.display === 'none') return;
+      const satCycle = isSaturdayInSP();
+      const hasPendingDue = state.ops.map(enrichOp).some(o =>
+        o.isPending && o.ativo && !ehIndiceNaoOperavel(o.ativo) && needsVolUpdate(state.dados[o.ativo], { force: false, allowSaturdayCycle: satCycle })
+      );
+      const hasOtherDue = Object.keys(state.dados || {}).some(tk =>
+        !ehIndiceNaoOperavel(tk) && needsVolUpdate(state.dados[tk], { force: false, allowSaturdayCycle: satCycle })
+      );
+      pendingVolAutoRan = true;
+      if (!hasPendingDue && !hasOtherDue) return;
+      setTimeout(() => {
+        fetchAtrForPendingOps({ silent: true, force: false, allowSaturdayCycle: satCycle, extraBatchSize: VOL_EXTRA_BATCH_SIZE });
+      }, 450);
+    }
 
         function getStalePriceBadgeHTML(ativo) {
       if (!ativo) return '';
@@ -5691,16 +5892,51 @@
     }
 
     // ---------- 6. FINANCEIRO ----------
+    // ---------- Financeiro: Taxas do Mês + IR Provisionado (swing PF) ----------
+    // Estimativa declarada na tela: isenção se as vendas do mês forem
+    // <= R$ 20.000; acima, 15% sobre o lucro líquido do mês compensando
+    // prejuízo acumulado de meses anteriores (swing). Mês isento não gera
+    // IR nem prejuízo compensável. Só operações encerradas da Conta Real.
+    // Volume de vendas = ponta de venda (compra: saída; venda: entrada).
+    function calcularFinanceiroMensal(enriched) {
+      const fechadasReal = (enriched || []).filter(o => o.isClosed && o.entrei === 'Sim' && o.resFinal !== null);
+      let prejuizoAcumulado = 0;
+      return MONTHS.map((mes, idx) => {
+        const mOps = fechadasReal.filter(o => o.dataSaida && Number(o.dataSaida.split('-')[1]) - 1 === idx);
+        const resTrades = mOps.reduce((s, o) => s + (o.resFinal || 0), 0);
+        const taxasMes = mOps.reduce((s, o) => s + Math.abs(o.swapTotal || 0), 0);
+        const vendasMes = mOps.reduce((s, o) => {
+          const precoVenda = o.tipoU === 'VENDA' ? o.entrada : o.saida;
+          return s + ((precoVenda || 0) * (o.qtd || 0));
+        }, 0);
+        let irProvisionado = 0;
+        const isento = vendasMes <= 20000;
+        if (!isento) {
+          if (resTrades < 0) {
+            prejuizoAcumulado += Math.abs(resTrades);
+          } else {
+            const base = Math.max(0, resTrades - prejuizoAcumulado);
+            prejuizoAcumulado = Math.max(0, prejuizoAcumulado - resTrades);
+            irProvisionado = base * 0.15;
+          }
+        }
+        return { mes, trades: mOps.length, resTrades, taxasMes, vendasMes, isento, irProvisionado, prejuizoAcumulado };
+      });
+    }
+
     function renderFinanceiro(realM) {
       const totAportes = state.financeiro.reduce((s,f)=>s+(Number(f.aportes)||0),0);
       const totSaques = state.financeiro.reduce((s,f)=>s+(Number(f.saques)||0),0);
       const fluxo = totAportes - totSaques;
+      const mensalCalc = calcularFinanceiroMensal(state.ops.map(enrichOp));
+      const totTaxas = mensalCalc.reduce((s, m) => s + m.taxasMes, 0);
+      const totIR = mensalCalc.reduce((s, m) => s + m.irProvisionado, 0);
 
       $('#finKpi').innerHTML = `
         <div class="card" style="--accent:var(--blue)"><div class="label">Capital Inicial</div><div class="value">${fmtBRL(state.capitalInicial)}</div></div>
         <div class="card" style="--accent:var(--green)"><div class="label">Total de Aportes</div><div class="value positive">${fmtBRL(totAportes)}</div></div>
         <div class="card" style="--accent:var(--red)"><div class="label">Total de Saques</div><div class="value negative">${fmtBRL(totSaques)}</div></div>
-        <div class="card" style="--accent:var(--purple)"><div class="label">Fluxo Líquido</div><div class="value ${valCls(fluxo)}">${fmtBRL(fluxo, true)}</div></div>
+        <div class="card" style="--accent:var(--purple)"><div class="label">Fluxo Líquido</div><div class="value ${valCls(fluxo)}">${fmtBRL(fluxo, true)}</div><div class="sub">Taxas no ano: <strong class="negative">${fmtBRL(-totTaxas, true)}</strong> • IR provisionado: <strong class="negative">${fmtBRL(-totIR, true)}</strong></div></div>
       `;
 
       let saldo = Number(state.capitalInicial) || 0;
@@ -5713,6 +5949,12 @@
         const resT = realM.mensal[idx].res || 0;
         saldo += fl + resT;
         const roiM = realM.mensal[idx].roi;
+        const mc = mensalCalc[idx];
+        const irTitle = mc.trades === 0
+          ? 'Sem operações encerradas (Real) neste mês'
+          : mc.isento
+            ? `Isento: vendas do mês ${fmtBRL(mc.vendasMes)} ≤ R$ 20.000 (estimativa swing PF)`
+            : `15% sobre o lucro líquido do mês, compensando prejuízo acumulado (estimativa swing PF). Vendas do mês: ${fmtBRL(mc.vendasMes)}`;
         rowsHtml += `<tr>
           <td><strong>${f.mes}</strong></td>
           <td class="num"><input type="number" step="0.01" value="${ap || ''}" placeholder="0.00" style="width:100px;text-align:center" onchange="updateFin(${idx}, 'aportes', this.value)" /></td>
@@ -5721,6 +5963,8 @@
           <td class="num ${valCls(resT)}">${fmtBRL(resT, true)}</td>
           <td class="num"><strong>${fmtBRL(saldo)}</strong></td>
           <td class="num ${valCls(roiM)}">${roiM !== null ? fmtPct(roiM) : '—'}</td>
+          <td class="num ${mc.taxasMes > 0 ? 'negative' : ''}" title="Custos (B3 + corretagem) das operações encerradas (Real) no mês">${mc.taxasMes > 0 ? fmtBRL(-mc.taxasMes, true) : '—'}</td>
+          <td class="num ${mc.irProvisionado > 0 ? 'negative' : ''}" title="${irTitle}">${mc.irProvisionado > 0 ? fmtBRL(-mc.irProvisionado, true) : (mc.trades > 0 && mc.isento ? 'Isento' : '—')}</td>
           <td><input type="text" value="${f.obs || ''}" placeholder="Obs..." onchange="updateFin(${idx}, 'obs', this.value)" /></td>
         </tr>`;
       });
@@ -5732,8 +5976,11 @@
         <td class="num ${valCls(realM.resFinal)}">${fmtBRL(realM.resFinal, true)}</td>
         <td class="num">${fmtBRL(saldo)}</td>
         <td class="num ${valCls(realM.roiFechado)}">${fmtPct(realM.roiFechado)}</td>
+        <td class="num negative">${totTaxas > 0 ? fmtBRL(-totTaxas, true) : '—'}</td>
+        <td class="num negative">${totIR > 0 ? fmtBRL(-totIR, true) : '—'}</td>
         <td></td>
-      </tr>`;
+      </tr>
+      <tr><td colspan="10" class="muted" style="font-size:11.5px;text-align:left">IR Provisionado é estimativa (swing, pessoa física): isenção se as vendas do mês forem até R$ 20.000; acima, 15% sobre o lucro líquido do mês, compensando prejuízo acumulado de meses anteriores. Não substitui a apuração oficial/DARF.</td></tr>`;
       tb.innerHTML = rowsHtml;
     }
 
@@ -6856,131 +7103,479 @@
       });
     }
 
-        function parseMainWorkbookBuffer(arrayBuffer, fileName, { clearAlerts = true, silentError = false, toastPrefix = 'Planilha carregada' } = {}) {
-      try {
-        const wb = XLSX.read(new Uint8Array(arrayBuffer), { type: 'array', cellDates: true });
-        state.fileName = fileName;
-
-        // 1. Dashboard params (D12 = capitalInicial, D16 = riscoPadrao, D19 = fonteExternaKey)
-        const wsDash = wb.Sheets['Dashboard'];
-        if (wsDash) {
-          const c12 = wsDash['D12'] ? toNum(wsDash['D12'].v) : null;
-          const c16 = wsDash['D16'] ? toNum(wsDash['D16'].v) : null;
-          const c19 = wsDash['D19'] && wsDash['D19'].v !== null && wsDash['D19'].v !== undefined ? String(wsDash['D19'].v).trim() : '';
-          if (c12 !== null && c12 > 0) state.capitalInicial = c12;
-          if (c16 !== null && c16 > 0) state.riscoPadrao = c16;
-          if (c19) {
-            state.fonteExternaKey = c19;
-            try { localStorage.setItem(FONTE_EXTERNA_KEY_STORAGE, c19); } catch (e) {}
-            if ($('#fonteExternaKeyInput')) $('#fonteExternaKeyInput').value = c19;
+    // =========================================================================
+    // XLSX próprio (exportar/importar) — sem biblioteca externa
+    // Escritor: ZIP "stored" + XML mínimo (inlineStr/números).
+    // Leitor: diretório central do ZIP + inflate (DecompressionStream),
+    // sharedStrings/inlineStr/números/seriais de data. Mesmo layout de
+    // abas/colunas do internacional, adaptado a R$/B3 (33 colunas em
+    // Operações, iguais às da planilha; Financeiro com Taxas/IR).
+    // =========================================================================
+    const _crc32Table = (() => {
+      const t = new Uint32Array(256);
+      for (let n = 0; n < 256; n++) {
+        let c = n;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+        t[n] = c >>> 0;
+      }
+      return t;
+    })();
+    function _crc32(bytes) {
+      let c = 0xFFFFFFFF;
+      for (let i = 0; i < bytes.length; i++) c = _crc32Table[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+      return (c ^ 0xFFFFFFFF) >>> 0;
+    }
+    function _xmlEsc(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+    }
+    function _colLetra(idx) {
+      let n = idx + 1, out = '';
+      while (n > 0) { const m = (n - 1) % 26; out = String.fromCharCode(65 + m) + out; n = Math.floor((n - 1) / 26); }
+      return out;
+    }
+    function _sheetXml(aoa) {
+      let rows = '';
+      (aoa || []).forEach((linha, r) => {
+        let cells = '';
+        (linha || []).forEach((v, c) => {
+          if (v === null || v === undefined || v === '') return;
+          const ref = _colLetra(c) + (r + 1);
+          if (typeof v === 'number' && isFinite(v)) {
+            cells += `<c r="${ref}"><v>${v}</v></c>`;
+          } else {
+            cells += `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${_xmlEsc(v)}</t></is></c>`;
           }
-        }
+        });
+        rows += `<row r="${r + 1}">${cells}</row>`;
+      });
+      return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${rows}</sheetData></worksheet>`;
+    }
+    function _zipStored(arquivos) {
+      // arquivos: [{nome, texto}] -> Uint8Array (.xlsx)
+      const enc = new TextEncoder();
+      const partes = [];
+      const central = [];
+      let offset = 0;
+      const u16 = v => [v & 0xFF, (v >> 8) & 0xFF];
+      const u32 = v => [v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF, (v >>> 24) & 0xFF];
+      arquivos.forEach(a => {
+        const nomeBytes = enc.encode(a.nome);
+        const dados = enc.encode(a.texto);
+        const crc = _crc32(dados);
+        const local = new Uint8Array([
+          ...u32(0x04034b50), ...u16(20), ...u16(0x0800), ...u16(0),
+          ...u16(0), ...u16(0x21), ...u32(crc), ...u32(dados.length), ...u32(dados.length),
+          ...u16(nomeBytes.length), ...u16(0), ...nomeBytes
+        ]);
+        partes.push(local, dados);
+        central.push(new Uint8Array([
+          ...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0),
+          ...u16(0), ...u16(0x21), ...u32(crc), ...u32(dados.length), ...u32(dados.length),
+          ...u16(nomeBytes.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0),
+          ...u32(0), ...u32(offset), ...nomeBytes
+        ]));
+        offset += local.length + dados.length;
+      });
+      const centralSize = central.reduce((s, p) => s + p.length, 0);
+      const fim = new Uint8Array([
+        ...u32(0x06054b50), ...u16(0), ...u16(0),
+        ...u16(arquivos.length), ...u16(arquivos.length),
+        ...u32(centralSize), ...u32(offset), ...u16(0)
+      ]);
+      const total = offset + centralSize + fim.length;
+      const out = new Uint8Array(total);
+      let pos = 0;
+      [...partes, ...central, fim].forEach(p => { out.set(p, pos); pos += p.length; });
+      return out;
+    }
+    function gerarXlsxBytes(abas) {
+      // abas: [{nome, aoa}]
+      const sheetsXml = abas.map((a, i) =>
+        `<sheet name="${_xmlEsc(a.nome)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('');
+      const relsXml = abas.map((a, i) =>
+        `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('');
+      const tiposXml = abas.map((a, i) =>
+        `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('');
+      const arquivos = [
+        { nome: '[Content_Types].xml', texto: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${tiposXml}</Types>` },
+        { nome: '_rels/.rels', texto: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
+        { nome: 'xl/workbook.xml', texto: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheetsXml}</sheets></workbook>` },
+        { nome: 'xl/_rels/workbook.xml.rels', texto: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${relsXml}</Relationships>` },
+        ...abas.map((a, i) => ({ nome: `xl/worksheets/sheet${i + 1}.xml`, texto: _sheetXml(a.aoa) }))
+      ];
+      return _zipStored(arquivos);
+    }
+    async function _inflar(bytes) {
+      const ds = new DecompressionStream('deflate-raw');
+      const stream = new Blob([bytes]).stream().pipeThrough(ds);
+      return new Uint8Array(await new Response(stream).arrayBuffer());
+    }
+    async function lerXlsxBuffer(arrayBuffer) {
+      const buf = new Uint8Array(arrayBuffer);
+      const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+      // Acha o End of Central Directory (assinatura 0x06054b50)
+      let eocd = -1;
+      for (let i = buf.length - 22; i >= 0 && i >= buf.length - 22 - 65536; i--) {
+        if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+      }
+      if (eocd < 0) throw new Error('arquivo não é um .xlsx válido');
+      const total = dv.getUint16(eocd + 10, true);
+      let pos = dv.getUint32(eocd + 16, true);
+      const entradas = {};
+      const dec = new TextDecoder('utf-8');
+      for (let n = 0; n < total; n++) {
+        if (dv.getUint32(pos, true) !== 0x02014b50) break;
+        const metodo = dv.getUint16(pos + 10, true);
+        const tamComp = dv.getUint32(pos + 20, true);
+        const nomeLen = dv.getUint16(pos + 28, true);
+        const extraLen = dv.getUint16(pos + 30, true);
+        const comentLen = dv.getUint16(pos + 32, true);
+        const localOff = dv.getUint32(pos + 42, true);
+        const nome = dec.decode(buf.slice(pos + 46, pos + 46 + nomeLen));
+        entradas[nome] = { metodo, tamComp, localOff };
+        pos += 46 + nomeLen + extraLen + comentLen;
+      }
+      async function lerEntrada(nome) {
+        const e = entradas[nome];
+        if (!e) return null;
+        const nomeLen = dv.getUint16(e.localOff + 26, true);
+        const extraLen = dv.getUint16(e.localOff + 28, true);
+        const inicio = e.localOff + 30 + nomeLen + extraLen;
+        const comp = buf.slice(inicio, inicio + e.tamComp);
+        if (e.metodo === 0) return comp;
+        if (e.metodo === 8) return _inflar(comp);
+        throw new Error('compressão não suportada no .xlsx');
+      }
+      const parser = new DOMParser();
+      async function lerXml(nome) {
+        const bytes = await lerEntrada(nome);
+        if (!bytes) return null;
+        return parser.parseFromString(dec.decode(bytes), 'application/xml');
+      }
+      // sharedStrings
+      const shared = [];
+      const ssDoc = await lerXml('xl/sharedStrings.xml');
+      if (ssDoc) {
+        ssDoc.querySelectorAll('si').forEach(si => {
+          shared.push([...si.querySelectorAll('t')].map(t => t.textContent).join(''));
+        });
+      }
+      const wbDoc = await lerXml('xl/workbook.xml');
+      if (!wbDoc) throw new Error('planilha sem workbook (não é .xlsx do painel)');
+      const relsDoc = await lerXml('xl/_rels/workbook.xml.rels');
+      const relMap = {};
+      if (relsDoc) {
+        relsDoc.querySelectorAll('Relationship').forEach(r => {
+          relMap[r.getAttribute('Id')] = r.getAttribute('Target');
+        });
+      }
+      const abas = {};
+      for (const sh of wbDoc.querySelectorAll('sheet')) {
+        const nome = sh.getAttribute('name');
+        const rid = sh.getAttribute('r:id') || sh.getAttribute('id');
+        let alvo = relMap[rid] || '';
+        if (alvo.startsWith('/')) alvo = alvo.slice(1);
+        else if (!alvo.startsWith('xl/')) alvo = 'xl/' + alvo;
+        const doc = await lerXml(alvo);
+        if (!doc) { abas[nome] = []; continue; }
+        const mat = [];
+        doc.querySelectorAll('row').forEach(rowEl => {
+          const rIdx = (parseInt(rowEl.getAttribute('r'), 10) || (mat.length + 1)) - 1;
+          const linha = [];
+          rowEl.querySelectorAll('c').forEach(c => {
+            const ref = c.getAttribute('r') || '';
+            const colMatch = ref.match(/^([A-Z]+)/);
+            let col = 0;
+            if (colMatch) {
+              col = 0;
+              for (const ch of colMatch[1]) col = col * 26 + (ch.charCodeAt(0) - 64);
+              col -= 1;
+            } else col = linha.length;
+            const t = c.getAttribute('t');
+            let v = null;
+            if (t === 'inlineStr') {
+              v = [...c.querySelectorAll('is t')].map(x => x.textContent).join('');
+            } else {
+              const vEl = c.querySelector('v');
+              const raw = vEl ? vEl.textContent : null;
+              if (raw !== null && raw !== '') {
+                if (t === 's') v = shared[parseInt(raw, 10)] ?? '';
+                else if (t === 'str' || t === 'e') v = raw;
+                else if (t === 'b') v = raw === '1';
+                else { const num = Number(raw); v = isNaN(num) ? raw : num; }
+              }
+            }
+            linha[col] = v;
+          });
+          mat[rIdx] = linha;
+        });
+        abas[nome] = mat;
+      }
+      return abas;
+    }
 
-        // 2. Dados (prices)
-        state.dados = {};
-        const wsDados = wb.Sheets['Dados'];
-        if (wsDados) {
-          const mat = XLSX.utils.sheet_to_json(wsDados, { header: 1, defval: null, raw: true });
+    // ---------- Exportar cópia (.xlsx) — igual ao internacional, em R$ ----------
+    function buildWorkbookAbas() {
+      const enriched = state.ops.map(enrichOp);
+      const realM = computeMetrics(enriched, true);
+      const pendingOps = sortPending(enriched.filter(o => o.isPending), 'dist');
+      const painelAOA = [
+        ['PAINEL PANORÂMICO DE OPERAÇÕES | MERCADO À VISTA (R$)'],
+        [`Exportado em ${new Date().toLocaleString('pt-BR')}`],
+        [],
+        ['1. OPERAÇÕES EM ABERTO — REAL ("SIM")'],
+        ['Ativo','Data Entrada','Direção','Preço Atual','Entrada','Loss (Stop)','Gain (Alvo)','Situação','Status','Res. Parcial (R$)','Variação (%)','Dist. Loss (%)','Dist. Gain (%)'],
+        ...realM.openOps.map(o => [o.ativo, o.dataEntrada ? fmtDateBR(o.dataEntrada) : '', o.tipo, o.precoAtual, o.entrada, o.loss, o.gain, o.situacao, o.status1x1, o.resParcial, o.evolucaoPct, o.distLoss, o.distGain]),
+        [],
+        ['2. OPERAÇÕES EM ABERTO — APENAS SETUP ("NÃO")'],
+        ['Ativo','Data Entrada','Direção','Preço Atual','Entrada','Loss (Stop)','Gain (Alvo)','Situação','Status','Res. Parcial (R$)','Variação (%)','Dist. Loss (%)','Dist. Gain (%)'],
+        ...enriched.filter(o => o.isOpen && o.entrei !== 'Sim').map(o => [o.ativo, o.dataEntrada ? fmtDateBR(o.dataEntrada) : '', o.tipo, o.precoAtual, o.entrada, o.loss, o.gain, o.situacao, o.status1x1, o.resParcial, o.evolucaoPct, o.distLoss, o.distGain]),
+        [],
+        ['3. AGUARDANDO ENTRADA — FILA PENDENTE'],
+        ['Ativo','Direção','Preço Atual','Entrada','Loss (Stop)','Gain (Alvo)','Status Entrada','Dist. Entrada (%)','Stop (%)','Risco (R$)','Lucro Potencial (R$)'],
+        ...pendingOps.map(o => [o.ativo, o.tipo, o.precoAtual, o.entrada, o.loss, o.gain, o.statusEntrada, o.isGap ? '🚫 Em Gap' : (o.distEntrada === 'TRIGGER' ? '⚡ Entrada' : o.distEntrada), o.stopPct, o.riscoTotal ? -Math.abs(o.riscoTotal) : null, o.lucroPotencial])
+      ];
+      // Dashboard: D12 capital, D16 risco, D19 teto por ordem (reimportação)
+      const dashAOA = Array.from({ length: 22 }, () => new Array(12).fill(null));
+      dashAOA[0][0] = 'CONTROLE DE OPERAÇÕES | MERCADO À VISTA (R$)';
+      dashAOA[4][0] = 'RESULTADO GERAL (R$)'; dashAOA[4][3] = 'RESULTADO PARCIAL (ABERTAS)'; dashAOA[4][6] = 'RESULTADO FINAL (FECHADAS)'; dashAOA[4][9] = 'ROI GERAL';
+      dashAOA[5][0] = realM.resGeral; dashAOA[5][3] = realM.resParcial; dashAOA[5][6] = realM.resFinal; dashAOA[5][9] = realM.roiGeral;
+      dashAOA[7][0] = 'WIN RATE'; dashAOA[7][3] = 'RETORNO S/ RISCO'; dashAOA[7][6] = 'RISCO EM ABERTO'; dashAOA[7][9] = 'OPERAÇÕES';
+      dashAOA[8][0] = realM.winRate; dashAOA[8][3] = realM.retornoSobreRisco; dashAOA[8][6] = realM.riscoAberto; dashAOA[8][9] = `${realM.openOps.length} abertas | ${realM.closedOps.length} fechadas`;
+      dashAOA[11][0] = 'Valor inicial da conta'; dashAOA[11][3] = state.capitalInicial;
+      dashAOA[12][0] = 'Saldo atualizado (Finalizadas)'; dashAOA[12][3] = realM.saldoFechado;
+      dashAOA[13][0] = 'Saldo atualizado (com Abertas)'; dashAOA[13][3] = realM.saldoAbertas;
+      dashAOA[14][0] = 'ROI Fechado'; dashAOA[14][3] = realM.roiFechado;
+      dashAOA[15][0] = 'Risco padrão por trade'; dashAOA[15][3] = state.riscoPadrao;
+      dashAOA[16][0] = 'Possível lucro (abertas Gain)'; dashAOA[16][3] = realM.possivelLucro;
+      dashAOA[17][0] = 'Total Custos (B3 + corretagem)'; dashAOA[17][3] = realM.totalSwap;
+      dashAOA[18][0] = 'Teto por ordem (R$)'; dashAOA[18][3] = ordemTeto();
+      // Operações: 33 colunas iguais às da planilha do painel
+      const opsAOA = [
+        ['REGISTRO DE OPERAÇÕES | MERCADO À VISTA (R$)'],
+        [],
+        ['Entrei? (Sim/Não)','Data de Entrada','Data de Saída','Ativo','Preço Atual','Tipo de Operação','Quantidade','Qtd Ideal Sugerida','Valor da Ordem (R$)','Valor de Entrada','Valor de Saída','Saída no Gain','Saída no Loss','Stop Inicial','Taxa de Entrada (R$)','Taxas Totais Est. (R$)','Risco Total (R$)','Resultado Parcial (R$)','Resultado Final (R$)','Conta','Lucro Potencial (R$)','Gain Líquido Est. (R$)','Status','Risco Inicial (R$)','Retorno (% Risco)','Duração (Dias)','Motivo Saída','Observações / Setup','Entrada Final (R$)','Stop Final (R$)','Risco c/ Taxas no Stop (R$)','Atualizado Em','Corretagem por Ordem (R$)']
+      ];
+      enriched.forEach(o => {
+        opsAOA.push([
+          o.entrei || null, o.dataEntrada || null, o.dataSaida || null, o.ativo,
+          o.precoAtual, o.tipo || null, o.qtd, o.qtdIdeal,
+          (o.entrada !== null && o.qtd !== null) ? o.entrada * o.qtd : null,
+          o.entrada, o.saida, o.gain, o.loss, o.stopIni,
+          null, o.swapTotal ? Math.abs(o.swapTotal) : 0,
+          o.riscoTotal, o.resParcial, o.resFinal,
+          o.entrei === 'Não' ? 'Simulador' : 'Real',
+          o.lucroPotencial, o.lucroPotencial,
+          o.status1x1 || o.statusEntrada, o.riscoInicial, o.retornoR, o.duracao,
+          o.motivoSaida || null, o.obs || null,
+          o.entrada, (o.stopIni !== null ? o.stopIni : o.loss),
+          null, null, Math.max(0, toNum(o.corretagem) || 0)
+        ]);
+      });
+      // Financeiro com Taxas do Mês e IR Provisionado calculados
+      const mensalCalc = calcularFinanceiroMensal(enriched);
+      let saldoF = Number(state.capitalInicial) || 0;
+      const finAOA = [
+        ['CONTROLE FINANCEIRO | APORTES E SAQUES MENSAIS (R$)'],
+        [],
+        ['Mês','Aportes (R$)','Saques (R$)','Fluxo Líquido (R$)','Res. Trades (R$)','Saldo Final (R$)','ROI Real Mês (%)','Observações','Taxas do Mês (R$)','IR Provisionado (R$)']
+      ];
+      state.financeiro.forEach((f, idx) => {
+        const fl = (Number(f.aportes)||0) - (Number(f.saques)||0);
+        const rt = realM.mensal[idx].res || 0;
+        saldoF += fl + rt;
+        finAOA.push([f.mes, f.aportes || 0, f.saques || 0, fl, rt, saldoF, realM.mensal[idx].roi, f.obs || null,
+          mensalCalc[idx].taxasMes, mensalCalc[idx].irProvisionado]);
+      });
+      const dadosAOA = [
+        ['DADOS DOS ATIVOS (PREÇOS ATUAIS)'],
+        [],
+        ['Ativo', 'Preço Atual (R$)', 'Variação (%)', 'Volatilidade Sem. (%)', 'Atualiz. Volat.', 'Logo URL', 'Nome', 'Abertura (R$)', 'Máxima do Dia (R$)', 'Mínima do Dia (R$)', 'Fech. Anterior (R$)', 'Atualizado Em', 'Fonte'],
+        ['Asset', 'Último', 'Variação', 'Volatilidade Sem. %', 'Data Atualização', 'Logo', 'Nome', 'Abertura', 'Máxima', 'Mínima', 'Fech. Anterior', 'Atualizado Em', 'Fonte']
+      ];
+      Object.keys(state.dados).sort().forEach(k => {
+        const d = state.dados[k] || {};
+        const ts = Number(d.atrUpdatedAt || 0);
+        const dtStr = (d.atrSemanal && ts > 0) ? new Date(ts).toISOString().slice(0, 19).replace('T', ' ') : null;
+        dadosAOA.push([k, d.preco ?? null, d.variacao ?? 0, d.atrSemanal ?? null, dtStr,
+          ehIndiceNaoOperavel(k) ? null : (d.logo || null), d.nome || null,
+          d.abertura ?? null, d.maximaDia ?? null, d.minimaDia ?? null, d.fechAnterior ?? null,
+          null, d.fonte || null]);
+      });
+      return [
+        { nome: 'Painel', aoa: painelAOA },
+        { nome: 'Dashboard', aoa: dashAOA },
+        { nome: 'Operações', aoa: opsAOA },
+        { nome: 'Financeiro', aoa: finAOA },
+        { nome: 'Dados', aoa: dadosAOA }
+      ];
+    }
+
+    function exportCopy() {
+      try {
+        const bytes = gerarXlsxBytes(buildWorkbookAbas());
+        const baseNome = String(state.fileName || 'Mercado à Vista — Controle')
+          .replace(/\.xlsx?$/i, '').replace(/[\\/:*?"<>|]/g, '-').trim() || 'Mercado à Vista';
+        const outName = baseNome + '_Copia.xlsx';
+        const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = outName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        toast(`⬇️ Cópia baixada: ${outName}`);
+        return true;
+      } catch (err) {
+        toast('⚠️ Não consegui exportar: ' + err.message, 'err');
+        return false;
+      }
+    }
+
+    // ---------- Importar base .xlsx local — igual ao internacional ----------
+    // Com confirmação antes de substituir (o internacional não confirma;
+    // aqui o estado vem da nuvem, então confirmar protege a base atual).
+    async function parseMainWorkbookBuffer(arrayBuffer, fileName, opts = {}) {
+      const { silentError = false, toastPrefix = 'Planilha carregada', confirmar = true } = opts;
+      try {
+        const abas = await lerXlsxBuffer(arrayBuffer);
+        const matOps = abas['Operações'];
+        const matDados = abas['Dados'];
+        if (!matOps && !matDados) {
+          throw new Error('não encontrei as abas "Operações"/"Dados" — este arquivo não é uma base do painel');
+        }
+        // Monta o estado novo SEM tocar no atual (arquivo errado não quebra)
+        const novo = {
+          capitalInicial: state.capitalInicial,
+          riscoPadrao: state.riscoPadrao,
+          tetoFinanceiro: state.tetoFinanceiro,
+          dados: {}, ops: [],
+          financeiro: MONTHS.map(m => ({ mes: m, aportes: 0, saques: 0, obs: '' }))
+        };
+        const matDash = abas['Dashboard'];
+        if (matDash) {
+          const c12 = toNum(matDash[11]?.[3]);
+          const c16 = toNum(matDash[15]?.[3]);
+          const c19 = toNum(matDash[18]?.[3]);
+          if (c12 !== null && c12 > 0) novo.capitalInicial = c12;
+          if (c16 !== null && c16 > 0) novo.riscoPadrao = c16;
+          if (c19 !== null && c19 > 0) novo.tetoFinanceiro = c19;
+        }
+        if (matDados) {
           let start = 0;
-          for (let i = 0; i < Math.min(10, mat.length); i++) {
-            const c0 = String(mat[i]?.[0] || '').toLowerCase();
+          for (let i = 0; i < Math.min(10, matDados.length); i++) {
+            const c0 = String(matDados[i]?.[0] || '').toLowerCase();
             if (c0.includes('asset') || c0.includes('ativo')) { start = i + 1; break; }
           }
-          for (let i = start; i < mat.length; i++) {
-            const r = mat[i];
+          for (let i = start; i < matDados.length; i++) {
+            const r = matDados[i];
             if (!r || !r[0]) continue;
             const tk = String(r[0]).trim().toUpperCase();
             if (!tk || tk === 'ASSET' || tk === 'ATIVO') continue;
             const preco = toNum(r[1]);
-            const vari = toNum(r[2]);
             const atrSem = toNum(r[3]);
-            const atrUpdRaw = r[4];
             const logoRaw = r[5] ? String(r[5]).trim() : '';
             let atrUpdTs = null;
-            if (atrUpdRaw instanceof Date && !isNaN(atrUpdRaw)) atrUpdTs = atrUpdRaw.getTime();
-            else if (typeof atrUpdRaw === 'number' && atrUpdRaw > 1000000000000) atrUpdTs = Math.round(atrUpdRaw);
+            const atrUpdRaw = r[4];
+            if (typeof atrUpdRaw === 'number' && atrUpdRaw > 1000000000000) atrUpdTs = Math.round(atrUpdRaw);
             else if (atrUpdRaw) {
               const parsedTs = Date.parse(String(atrUpdRaw).trim().replace(' ', 'T'));
               if (!isNaN(parsedTs)) atrUpdTs = parsedTs;
             }
+            const ehIdx = ehIndiceNaoOperavel(tk);
             if (preco !== null || (atrSem !== null && atrSem > 0) || logoRaw) {
-              state.dados[tk] = {
+              novo.dados[tk] = {
                 preco,
-                variacao: vari ?? 0,
-                ...(atrSem !== null && atrSem > 0 ? { atrSemanal: atrSem } : {}),
-                ...(atrUpdTs ? { atrUpdatedAt: atrUpdTs } : {}),
-                ...(logoRaw ? { logo: logoRaw } : {})
+                variacao: toNum(r[2]) ?? 0,
+                atrSemanal: ehIdx ? null : atrSem,
+                atrUpdatedAt: ehIdx ? null : atrUpdTs,
+                logo: ehIdx ? '' : logoRaw,
+                nome: r[6] ? String(r[6]) : '',
+                abertura: toNum(r[7]), maximaDia: toNum(r[8]),
+                minimaDia: toNum(r[9]), fechAnterior: toNum(r[10]),
+                fonte: r[12] ? String(r[12]) : ''
               };
             }
           }
         }
-
-        // 3. Operações
-        state.ops = [];
-        nextId = 1;
-        const wsOp = wb.Sheets['Operações'];
-        if (wsOp) {
-          const mat = XLSX.utils.sheet_to_json(wsOp, { header: 1, defval: null, raw: true });
-          for (let i = 3; i < mat.length; i++) {
-            const r = mat[i];
+        if (matOps) {
+          // Cabeçalho na linha 3 (layout do painel); aceita também linha 1
+          let start = 3;
+          const cab0 = String(matOps[0]?.[3] || '').toLowerCase();
+          if (cab0.includes('ativo')) start = 1;
+          let nid = 1;
+          for (let i = start; i < matOps.length; i++) {
+            const r = matOps[i];
             if (!r) continue;
             const ativo = r[3] ? String(r[3]).trim().toUpperCase() : '';
-            if (!ativo) continue;
-            // If price wasn't in Dados, fallback to col E
+            if (!ativo || ativo === 'ATIVO') continue;
             const colE = toNum(r[4]);
-            if (colE !== null && !state.dados[ativo]) {
-              state.dados[ativo] = { preco: colE, variacao: 0 };
+            if (colE !== null && !novo.dados[ativo]) {
+              novo.dados[ativo] = { preco: colE, variacao: 0 };
             }
-            state.ops.push({
-              id: nextId++,
+            novo.ops.push({
+              id: nid++,
               entrei: r[0] ? String(r[0]).trim() : '',
               dataEntrada: parseExcelDate(r[1]),
               dataSaida: parseExcelDate(r[2]),
               ativo,
               tipo: r[5] ? String(r[5]).trim() : '',
               qtd: toNum(r[6]),
-              spread: toNum(r[8]),
-              entrada: toNum(r[9]),
+              spread: 0,
+              corretagem: Math.max(0, toNum(r[32]) || 0),
+              entrada: toNum(r[28]) !== null ? toNum(r[28]) : toNum(r[9]),
               saida: toNum(r[10]),
               gain: toNum(r[11]),
               loss: toNum(r[12]),
-              stopIni: toNum(r[13]),
+              stopIni: toNum(r[29]) !== null ? toNum(r[29]) : toNum(r[13]),
+              motivoSaida: r[26] ? String(r[26]).trim() : '',
               obs: r[27] ? String(r[27]).trim() : ''
             });
           }
         }
-
-        // 4. Financeiro
-        state.financeiro = MONTHS.map(m => ({ mes: m, aportes: 0, saques: 0, obs: '' }));
-        const wsFin = wb.Sheets['Financeiro'];
-        if (wsFin) {
-          const mat = XLSX.utils.sheet_to_json(wsFin, { header: 1, defval: null, raw: true });
-          for (let i = 0; i < mat.length; i++) {
-            const r = mat[i];
+        const matFin = abas['Financeiro'];
+        if (matFin) {
+          for (let i = 0; i < matFin.length; i++) {
+            const r = matFin[i];
             if (!r || !r[0]) continue;
             const mIdx = MONTHS.findIndex(m => m.toLowerCase() === String(r[0]).trim().toLowerCase());
             if (mIdx >= 0) {
-              state.financeiro[mIdx].aportes = toNum(r[1]) || 0;
-              state.financeiro[mIdx].saques = toNum(r[2]) || 0;
-              state.financeiro[mIdx].obs = r[7] ? String(r[7]) : '';
+              novo.financeiro[mIdx].aportes = toNum(r[1]) || 0;
+              novo.financeiro[mIdx].saques = toNum(r[2]) || 0;
+              novo.financeiro[mIdx].obs = r[7] ? String(r[7]) : '';
             }
           }
         }
-
-        state.dirty = false;
+        if (confirmar) {
+          const ok = window.confirm(
+            `Importar "${fileName}"?\n\n` +
+            `Isso substitui o estado atual (${state.ops.length} operações) pelo do arquivo ` +
+            `(${novo.ops.length} operações e ${Object.keys(novo.dados).length} ativos) e salva na nuvem em seguida.\n\n` +
+            `Dica: exporte uma cópia antes se quiser guardar o estado atual.`);
+          if (!ok) { toast('Importação cancelada — nada foi alterado.', 'info'); return false; }
+        }
+        state.fileName = fileName;
+        state.capitalInicial = novo.capitalInicial;
+        state.riscoPadrao = novo.riscoPadrao;
+        state.tetoFinanceiro = novo.tetoFinanceiro;
+        state.dados = novo.dados;
+        state.ops = novo.ops;
+        state.financeiro = novo.financeiro;
+        nextId = novo.ops.length + 1;
         state.lastUpdate = new Date().toLocaleString('pt-BR');
         alertsSeeded = false;
-        if (clearAlerts) {
-          firedAlertKeys.clear();
-          saveFiredAlerts();
-        }
-        saveCache();
+        firedAlertKeys.clear();
+        saveFiredAlerts();
+        markDirty(); // funcional: agenda salvamento na nuvem; painel: local
         showApp();
         renderAll();
         toast(`${toastPrefix}: ${state.ops.length} operações e ${Object.keys(state.dados).length} ativos.`);
         return true;
       } catch (err) {
-        if (!silentError) alert('Erro ao ler a planilha: ' + err.message);
+        if (!silentError) toast('⚠️ Não consegui importar: ' + err.message + ' Nada foi alterado.', 'err');
         console.error(err);
         return false;
       }
@@ -6988,22 +7583,22 @@
 
     function loadMainWorkbook(file) {
       const reader = new FileReader();
-      reader.onload = e => parseMainWorkbookBuffer(e.target.result, file.name, { clearAlerts: true, silentError: false, toastPrefix: 'Planilha carregada' });
+      reader.onload = e => parseMainWorkbookBuffer(e.target.result, file.name, { toastPrefix: 'Planilha carregada' });
       reader.readAsArrayBuffer(file);
     }
 
-    async function autoLoadLatestSpreadsheet() { return false; }
+    function pickMainFile() {
+      $('#fileMainInput')?.click();
+    }
 
-        // =========================================================================
     // IMPORT PRICES ONLY (XLSX / CSV / PASTE)
     // =========================================================================
     function importPricesFile(file, silent = false) {
       const reader = new FileReader();
-      reader.onload = e => {
+      reader.onload = async e => {
         try {
-          const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
-          const ws = wb.Sheets['Dados'] || wb.Sheets[wb.SheetNames[0]];
-          const mat = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null, raw: true });
+          const abasImp = await lerXlsxBuffer(e.target.result);
+          const mat = abasImp['Dados'] || abasImp[Object.keys(abasImp)[0]] || [];
           let count = 0;
           for (let i = 0; i < mat.length; i++) {
             const r = mat[i];
@@ -7203,11 +7798,19 @@
         linha[32] = Math.max(0, toNum(op.corretagem) || 0);
         return linha;
       });
-      const finRows = state.financeiro.map(f => [
-        f.mes, toNum(f.aportes) || 0, toNum(f.saques) || 0,
-        (toNum(f.aportes) || 0) - (toNum(f.saques) || 0),
-        '', '', '', f.obs || '', '', ''
-      ]);
+      const mensalCalc = calcularFinanceiroMensal(state.ops.map(enrichOp));
+      const realMensal = computeMetrics(state.ops.map(enrichOp), true).mensal;
+      let saldoFin = Number(state.capitalInicial) || 0;
+      const finRows = state.financeiro.map((f, idx) => {
+        const fluxoFin = (toNum(f.aportes) || 0) - (toNum(f.saques) || 0);
+        const resFin = realMensal[idx].res || 0;
+        saldoFin += fluxoFin + resFin;
+        return [
+          f.mes, toNum(f.aportes) || 0, toNum(f.saques) || 0, fluxoFin,
+          resFin, saldoFin, realMensal[idx].roi === null ? '' : realMensal[idx].roi,
+          f.obs || '', mensalCalc[idx].taxasMes, mensalCalc[idx].irProvisionado
+        ];
+      });
       const dados = {};
       Object.entries(state.dados || {}).forEach(([tk, d]) => {
         const ehIdx = ehIndiceNaoOperavel(tk);
@@ -7270,7 +7873,6 @@
       renderAll();
       return ok;
     }
-    function exportCopy(existingWb = null) { return saveDirectToFile(false); }
     function resetExemplos() { toast('Painel funcional: sem dados de exemplo — os dados vêm da planilha.', 'info'); }
 
     async function updatePricesFromDados(forcePick = false, silent = false) {
@@ -7312,19 +7914,56 @@
       }
     }
 
+    // ---------- Sincronização automática (estado + preços) a cada 2 min ----------
+    // Igual ao internacional (Auto 2m ligado ao abrir). Recarrega o estado da
+    // planilha e as cotações. NÃO atropela edição: adia o ciclo se houver
+    // modal aberto, digitação em campo, salvamento em curso/agendado ou
+    // alteração local ainda não salva. Sem token: só chamadas ao Web App.
+    let autoSyncEmCurso = false;
+    function edicaoAbertaAgora() {
+      if (document.querySelector('.modal-backdrop.open')) return true;
+      const ae = document.activeElement;
+      if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT' || ae.isContentEditable)) return true;
+      return false;
+    }
+    async function sincronizarEstadoEPrecos() {
+      if (!cloudLoaded || !cloudSecret || autoSyncEmCurso) return false;
+      if (document.visibilityState !== 'visible') return false;
+      if (edicaoAbertaAgora() || cloudSaving || cloudSaveTimer || state.dirty) return false;
+      autoSyncEmCurso = true;
+      try {
+        const remote = await cloudCall('loadStateFromSheet');
+        // Reconfere antes de aplicar: edição pode ter começado na espera
+        if (edicaoAbertaAgora() || cloudSaving || cloudSaveTimer || state.dirty) return false;
+        aplicarEstadoRemoto(remote);
+        renderAll();
+        setSyncStatus('☁️ Sincronizado ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
+        await updatePricesFromDados(false, true);
+        return true;
+      } catch (err) {
+        setSyncStatus('⚠️ Sincronização falhou: ' + err.message);
+        return false;
+      } finally {
+        autoSyncEmCurso = false;
+      }
+    }
+    function ligarAutoSync(buscarAgora) {
+      const btn = $('#btnAutoPricesTop');
+      if (!autoQuotesTimer) {
+        autoQuotesTimer = setInterval(sincronizarEstadoEPrecos, 2 * 60 * 1000);
+      }
+      if (btn) { btn.textContent = '⏱️ Auto 2m: ON'; btn.classList.add('auto-on'); }
+      if (buscarAgora) sincronizarEstadoEPrecos();
+    }
     async function toggleAutoPrices() {
       const btn = $('#btnAutoPricesTop');
       if (autoQuotesTimer) {
         clearInterval(autoQuotesTimer); autoQuotesTimer = null;
-        if (btn) { btn.textContent = '⏱️ Auto 5m: OFF'; btn.classList.remove('auto-on'); }
-        toast('⏱️ Atualização automática desligada.');
+        if (btn) { btn.textContent = '⏱️ Auto 2m: OFF'; btn.classList.remove('auto-on'); }
+        toast('⏱️ Sincronização automática desligada.');
       } else {
-        autoQuotesTimer = setInterval(() => {
-          if (document.visibilityState === 'visible') updatePricesFromDados(false, true);
-        }, 5 * 60 * 1000);
-        if (btn) { btn.textContent = '⏱️ Auto 5m: ON'; btn.classList.add('auto-on'); }
-        toast('⏱️ Cotações a cada 5 minutos (Yahoo, ~15 min de atraso).');
-        updatePricesFromDados(false, true);
+        ligarAutoSync(true);
+        toast('⏱️ Estado + cotações a cada 2 minutos (adia se houver edição aberta).');
       }
     }
 
@@ -7433,6 +8072,7 @@
       renderAll();
       setSyncStatus('☁️ Conectado à planilha');
       toast('🇧🇷 Mercado à Vista conectado. Cotações Yahoo com ~15 min de atraso.');
+      ligarAutoSync(false);
       updatePricesFromDados(false, true);
     }
 
@@ -8004,7 +8644,10 @@
     $('#btnSaveAndNewTickerModal').addEventListener('click', () => saveTickerFromModal(true));
 
     $('#btnSaveDirectTop').addEventListener('click', saveDirectToFile);
-    $('#btnSideExport').addEventListener('click', () => exportCopy());
+    $('#btnSideExport').addEventListener('click', () => saveDirectToFile(false));
+    $('#btnSideExportXlsx').onclick = () => exportCopy();
+    $('#btnSideImportXlsx').onclick = () => pickMainFile();
+    $('#fileMainInput').onchange = e => { const f = e.target.files[0]; if (f) loadMainWorkbook(f); e.target.value = ''; };
 
     // Ctrl+S shortcut to save directly
     document.addEventListener('keydown', e => {
@@ -8802,26 +9445,41 @@
       const lastTime = agendaCache.fetchedAt || noticiasCache.fetchedAt;
       const kpiEl = $('#agendaKpis');
       if (kpiEl) {
+        // KPIs no padrão do internacional: alto impacto hoje/amanhã por país,
+        // balanços 14 dias e total EUA/Brasil. Filtro das pills não muda KPI.
+        const economico = Array.isArray(agendaCache.economico) ? agendaCache.economico : [];
+        const hojeK = todayISO();
+        const amanhaDateK = new Date(hojeK + 'T12:00:00'); amanhaDateK.setDate(amanhaDateK.getDate() + 1);
+        const amanhaK = amanhaDateK.toISOString().slice(0, 10);
+        const evHoje = economico.filter(e => e && e.data === hojeK);
+        const evAmanha = economico.filter(e => e && e.data === amanhaK);
+        const contaPais = lista => ({
+          br: lista.filter(e => e.pais === 'BR').length,
+          us: lista.filter(e => e.pais !== 'BR').length
+        });
+        const cHoje = contaPais(evHoje);
+        const cAmanha = contaPais(evAmanha);
+        const cTotal = contaPais(economico.filter(e => e && e.data >= hojeK));
         kpiEl.innerHTML = `
           <div class="card" style="--accent:var(--red)">
-            <div class="label">📅 Balanços (próx. 14 dias)</div>
-            <div class="value ${earningsRows.length ? 'negative' : ''}">${earningsRows.length}</div>
-            <div class="sub">${earningsRows.filter(x => x.daysLeft <= 7).length} em até 7 dias</div>
+            <div class="label">🔥 Alto Impacto Hoje</div>
+            <div class="value ${evHoje.length ? 'negative' : ''}">${evHoje.length}</div>
+            <div class="sub">🇺🇸 EUA ${cHoje.us} • 🇧🇷 Brasil ${cHoje.br}</div>
           </div>
           <div class="card" style="--accent:var(--yellow)">
-            <div class="label">💰 Eventos próximos</div>
-            <div class="value">${allEvents.length}</div>
-            <div class="sub">${allEvents.filter(x => x.daysLeft <= 7).length} em até 7 dias</div>
+            <div class="label">⏭️ Alto Impacto Amanhã</div>
+            <div class="value">${evAmanha.length}</div>
+            <div class="sub">🇺🇸 EUA ${cAmanha.us} • 🇧🇷 Brasil ${cAmanha.br}</div>
           </div>
           <div class="card" style="--accent:var(--cyan)">
-            <div class="label">👀 Ativos monitorados</div>
-            <div class="value">${tickers.length}</div>
-            <div class="sub">Abertas e aguardando entrada</div>
+            <div class="label">📅 Balanços (próx. 14 dias)</div>
+            <div class="value ${earningsRows.length ? 'negative' : ''}">${earningsRows.length}</div>
+            <div class="sub">${earningsRows.filter(x => x.daysLeft <= 7).length} em até 7 dias • ${allEvents.length} evento(s) dos ativos</div>
           </div>
           <div class="card" style="--accent:var(--blue)">
-            <div class="label">📡 Fonte</div>
-            <div class="value" style="font-size:15px">${lastTime ? 'Atualizada' : '—'}</div>
-            <div class="sub">${agendaCache.source || 'fonte externa + agenda manual da planilha'}</div>
+            <div class="label">🌎 Total EUA / Brasil</div>
+            <div class="value" style="font-size:18px">🇺🇸 ${cTotal.us} • 🇧🇷 ${cTotal.br}</div>
+            <div class="sub">${lastTime ? 'Atualizado ' + fmtHHMM(lastTime) : 'Clique em Atualizar'} • ${tickers.length} ativo(s) monitorado(s)</div>
           </div>`;
       }
       const tbE = $('#tblNoticiasEarnings tbody');
@@ -8893,9 +9551,17 @@
       const hoje = todayISO();
       const amanhaDate = new Date(hoje + 'T12:00:00'); amanhaDate.setDate(amanhaDate.getDate() + 1);
       const amanha = amanhaDate.toISOString().slice(0, 10);
-      const lista = economico.filter(e => e && e.data && e.data >= hoje);
+      const amanhaDateF = new Date(hoje + 'T12:00:00'); amanhaDateF.setDate(amanhaDateF.getDate() + 1);
+      const amanhaF = amanhaDateF.toISOString().slice(0, 10);
+      const lista = economico.filter(e => e && e.data && e.data >= hoje).filter(e => {
+        if (agendaFilter === 'US') return e.pais !== 'BR';
+        if (agendaFilter === 'BR') return e.pais === 'BR';
+        if (agendaFilter === 'today') return e.data === hoje;
+        if (agendaFilter === 'tomorrow') return e.data === amanhaF;
+        return true;
+      });
       if (!lista.length) {
-        tb.innerHTML = `<tr><td colspan="7" class="empty-row">Nenhum evento de alto impacto no Brasil/EUA nos próximos 14 dias na fonte${agendaCache.economicoAviso ? ' (' + agendaCache.economicoAviso + ')' : ''}.</td></tr>`;
+        tb.innerHTML = `<tr><td colspan="7" class="empty-row">Nenhum evento de alto impacto no Brasil/EUA neste filtro (próximos 14 dias)${agendaCache.economicoAviso ? ' (' + agendaCache.economicoAviso + ')' : ''}.</td></tr>`;
         return;
       }
       tb.innerHTML = lista.map(e => {
