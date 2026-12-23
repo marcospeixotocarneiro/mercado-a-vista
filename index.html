@@ -2570,15 +2570,15 @@
           </div>
 
           <div class="field">
-            <label>Entrada</label>
+            <label>Valor de Entrada</label>
             <input type="number" step="0.01" id="fEntrada" placeholder="0.00" />
           </div>
           <div class="field">
-            <label style="color:var(--red)">Stop</label>
+            <label style="color:var(--red)">Saída no Loss (Stop)</label>
             <input type="number" step="0.01" id="fLoss" placeholder="0.00" style="color:var(--red)" />
           </div>
           <div class="field">
-            <label>Gain 2x1 líquido (automático) <a href="#" id="lnkUseGain2x" style="color:var(--cyan);text-decoration:none;margin-left:4px">(recalcular)</a></label>
+            <label>Saída no Gain (Alvo) <a href="#" id="lnkUseGain2x" style="color:var(--cyan);text-decoration:none;margin-left:4px">(usar 2x)</a></label>
             <input type="number" step="0.01" id="fGain" placeholder="0.00" />
           </div>
 
@@ -2587,7 +2587,7 @@
             <input type="number" step="0.01" id="fStopIni" placeholder="0.00" />
           </div>
           <div class="field">
-            <label>Quantidade inteira (automática) <a href="#" id="lnkUseIdeal" style="color:var(--cyan);text-decoration:none;margin-left:4px">(recalcular)</a></label>
+            <label>Quantidade (Volume) <a href="#" id="lnkUseIdeal" style="color:var(--cyan);text-decoration:none;margin-left:4px">(usar ideal)</a></label>
             <input type="number" step="1" id="fQtd" placeholder="0" />
           </div>
           <div class="field">
@@ -2619,10 +2619,10 @@
 
         <div class="calc-preview" id="opCalcPreview">
           <div class="op-pv-row op-pv-row-4">
-            <div><div class="cp-label">Qtd (ordens ≤99)</div><div class="cp-val" id="pvQtdIdeal">—</div></div>
+            <div><div class="cp-label">Qtd Ideal Sugerida</div><div class="cp-val" id="pvQtdIdeal">—</div></div>
             <div><div class="cp-label">Stop (%)</div><div class="cp-val" id="pvStopPct">—</div></div>
-            <div><div class="cp-label">Risco Bruto (R$)</div><div class="cp-val negative" id="pvRisco">—</div></div>
-            <div><div class="cp-label">Lucro Líquido 2x1 (R$)</div><div class="cp-val positive" id="pvLucro">—</div></div>
+            <div><div class="cp-label">Risco Total (R$)</div><div class="cp-val negative" id="pvRisco">—</div></div>
+            <div><div class="cp-label">Lucro Potencial (R$)</div><div class="cp-val positive" id="pvLucro">—</div></div>
           </div>
           <div class="op-pv-row op-pv-row-3">
             <div><div class="cp-label" style="color:var(--red)">Custos totais (R$)</div><div class="cp-val negative" id="pvSwapDia" style="min-height:22px">—</div></div>
