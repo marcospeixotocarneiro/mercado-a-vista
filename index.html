@@ -1937,9 +1937,6 @@
         <span class="chevron">▸</span>
       </button>
       <div class="extras-body" id="extrasBody">
-        <button class="nav-btn" id="btnSideConfigCloud" style="color:var(--cyan);display:none">
-          <span class="nav-left">☁️ (desativado no painel)</span>
-        </button>
         <button class="nav-btn" id="btnSideChangePass" style="color:var(--yellow)">
           <span class="nav-left">🔑 Trocar Senha</span>
         </button>
@@ -1947,7 +1944,7 @@
           <span class="nav-left">🧮 Calculadora Nacional</span>
         </button>
         <button class="nav-btn" id="btnSideTestAlert" style="color:var(--orange)">
-          <span class="nav-left">🔔 Testar Alerta (Som/Win)</span>
+          <span class="nav-left">🔔 Testar Alerta (Som/Notificação)</span>
         </button>
         <button class="nav-btn" id="btnSideExportXlsx" style="color:var(--muted)">
           <span class="nav-left">⬇️ Exportar Cópia (.xlsx)</span>
@@ -1978,8 +1975,7 @@
           <button class="btn" id="btnAutoPricesTop" style="display:none" title="Atualização de dados a cada 2 minutos (estado da planilha + cotações; adia se houver edição aberta)">⏱️ Auto 2m: OFF</button>
           <button class="btn auto-on" id="btnSoundTop" style="display:none" title="Ligar/desligar alertas sonoros e notificações do Windows">🔔 Som: ON</button>
           <button class="btn auto-on" id="btnTelegramTop" style="display:none" title="Ligar/desligar alertas automáticos no Telegram"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" style="flex-shrink:0;vertical-align:middle"><circle cx="12" cy="12" r="12" fill="#26A5E4"/><path fill="#fff" d="M17.57 7.18c.18-.74-.27-1.03-.76-.85L5.72 10.6c-.75.29-.74.71-.13.9l2.84.89 6.59-4.16c.31-.2.6-.09.36.12l-5.34 4.82-.2 2.99c.29 0 .42-.13.59-.29l1.41-1.37 2.93 2.16c.54.3.93.14 1.06-.5l1.74-8.98z"/></svg><span>Telegram: ON</span></button>
-          <button class="btn" id="btnResetAlertsTop" style="display:none" title="Zerar memória local de alertas para disparar novamente os níveis atingidos">🔄 Zerar Alertas</button>
-          <button class="btn" id="btnResetExemplos" style="display:none" title="Apaga as alterações locais e volta aos dados de exemplo">🔄 Exemplos</button>
+          <button class="btn" id="btnResetAlertsTop" style="display:none" title="Zerar memória de alertas enviados (Navegador + Telegram) para disparar novamente os níveis atingidos">🔄 Zerar Alertas</button>
           <button class="btn success" id="btnSaveDirectTop" style="display:none">💾 Salvar na planilha</button>
           <input type="file" id="fileMainInput" accept=".xlsx,.xls" hidden />
           <input type="file" id="filePricesInput" accept=".xlsx,.xls,.csv" hidden />
@@ -2457,7 +2453,6 @@
             </div>
             <div class="actions">
               <input type="text" id="dadosSearch" placeholder="🔍 Filtrar ticker..." style="width:170px" />
-              <button class="btn" id="btnFetchMargins" style="display:none" title="">📊 Margens</button>
               <button class="btn" id="btnFetchMissingLogos" title="Buscar logos faltantes dos ativos (brapi → FMP; salva na coluna Logo da aba Dados)">🖼️ Buscar Logos</button>
               <button class="btn" id="btnFetchPendingAtr" title="Atualizar volatilidade semanal em sequência para os ativos Aguardando Entrada (em branco ou > 6 dias / obrigatório no sábado)">🔋 Volatilidade (Pendentes)</button>
               <button class="btn primary" id="btnAddTicker">➕ Novo Ativo</button>
@@ -2725,7 +2720,7 @@
         <p class="muted" style="margin-bottom:10px;font-size:12.5px">
           No seu Excel com o Profit/B3 conectado, selecione as colunas <strong>Ativo | Último | Variação</strong> (colunas A até C da aba Dados), pressione <strong>Ctrl+C</strong> e cole abaixo (<strong>Ctrl+V</strong>):
         </p>
-        <textarea id="pasteArea" rows="10" placeholder="AAPL&#9;235.40&#9;1.25&#10;GS&#9;875.10&#9;-0.42&#10;USATEC&#9;26701.78&#9;0.35"></textarea>
+        <textarea id="pasteArea" rows="10" placeholder="VALE3F&#9;57.30&#9;0.64&#10;PETR4F&#9;37.10&#9;1.12&#10;ITUB4F&#9;38.90&#9;0.31"></textarea>
       </div>
       <div class="modal-footer">
         <button class="btn" onclick="closeModal('pasteModal')">Cancelar</button>
@@ -2950,55 +2945,6 @@
     const AUTO_PRICES_KEY = 'mercado_a_vista_auto_prices';
     const SOUND_KEY = 'mercado_a_vista_sound';
     const FIRED_ALERTS_KEY = 'mercado_a_vista_fired_alerts_v1';
-    const IDB_NAME = 'mercado_a_vista_handles_db';
-    const IDB_STORE = 'handles';
-
-    function openHandlesDB() {
-      return new Promise((resolve, reject) => {
-        if (!window.indexedDB) return resolve(null);
-        const req = indexedDB.open(IDB_NAME, 1);
-        req.onupgradeneeded = () => {
-          const db = req.result;
-          if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
-        };
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => resolve(null);
-      });
-    }
-
-    async function saveHandleIDB(key, handle) {
-      try {
-        const db = await openHandlesDB();
-        if (!db) return;
-        const tx = db.transaction(IDB_STORE, 'readwrite');
-        tx.objectStore(IDB_STORE).put(handle, key);
-      } catch (e) {}
-    }
-
-    async function loadHandleIDB(key) {
-      try {
-        const db = await openHandlesDB();
-        if (!db) return null;
-        return await new Promise(resolve => {
-          const tx = db.transaction(IDB_STORE, 'readonly');
-          const req = tx.objectStore(IDB_STORE).get(key);
-          req.onsuccess = () => resolve(req.result || null);
-          req.onerror = () => resolve(null);
-        });
-      } catch (e) { return null; }
-    }
-
-    async function ensureHandlePermission(handle, mode = 'read', allowPrompt = true) {
-      if (!handle) return false;
-      try {
-        if ((await handle.queryPermission({ mode })) === 'granted') return true;
-        if (!allowPrompt) return false;
-        return (await handle.requestPermission({ mode })) === 'granted';
-      } catch (e) {
-        return false;
-      }
-    }
-
     let state = {
       fileName: 'Mercado à Vista — Controle (planilha)',
       capitalInicial: 10000,
@@ -3376,71 +3322,11 @@
       year: 'numeric', month: '2-digit', day: '2-digit'
     });
 
-    function formatMarginsUpdatedAtBR(rawVal) {
-      const raw = String(rawVal || '').trim();
-      if (!raw) return '';
-      const mBR = raw.match(/(\d{2}\/\d{2}\/\d{4})[,\s]+(\d{2}:\d{2})/);
-      if (mBR) return `${mBR[1]} às ${mBR[2]}`;
-      const cleaned = raw.replace(/\s*\([^)]*\)\s*$/, '').trim();
-      const dt = new Date(cleaned);
-      if (!isNaN(dt.getTime())) {
-        try {
-          const parts = _DTF_SP_BR_FULL.formatToParts(dt);
-          const map = {};
-          parts.forEach(p => { if (p.type !== 'literal') map[p.type] = p.value; });
-          const hh = map.hour === '24' ? '00' : (map.hour || '00');
-          return `${map.day}/${map.month}/${map.year} às ${hh}:${map.minute || '00'}`;
-        } catch (e) {
-          const dd = String(dt.getDate()).padStart(2, '0');
-          const mm = String(dt.getMonth() + 1).padStart(2, '0');
-          const yyyy = dt.getFullYear();
-          const hh = String(dt.getHours()).padStart(2, '0');
-          const mi = String(dt.getMinutes()).padStart(2, '0');
-          return `${dd}/${mm}/${yyyy} às ${hh}:${mi}`;
-        }
-      }
-      return raw;
-    }
-
-    function getMarginRate(ativo, qtd) {
-      const tk = normalizeMarginTicker(ativo);
-      if (!tk || !state.margens || !Array.isArray(state.margens[tk]) || !state.margens[tk].length) return null;
-      const q = toNum(qtd);
-      const effQ = (q !== null && q >= 0) ? q : 0;
-      const tiers = state.margens[tk];
-      for (let i = 0; i < tiers.length; i++) {
-        const t = tiers[i];
-        if (!Array.isArray(t) || t.length < 3) continue;
-        const minL = Number(t[0]) || 0;
-        const maxL = (t[1] === null || t[1] === undefined || t[1] === '') ? Infinity : Number(t[1]);
-        const rate = Number(t[2]);
-        if (!isFinite(rate) || rate <= 0) continue;
-        if (effQ >= minL && effQ <= maxL) return rate;
-      }
-      // Fallback: última faixa
-      const last = tiers[tiers.length - 1];
-      const lastRate = Array.isArray(last) ? Number(last[2]) : NaN;
-      return (isFinite(lastRate) && lastRate > 0) ? lastRate : null;
-    }
-
     function calcRequiredMargin(ativo, price, qtd) {
       // Nacional: "Valor da Ordem" = entrada x quantidade inteira
       const p = toNum(price); const q = toNum(qtd);
       if (p === null || p <= 0 || q === null || q <= 0) return null;
       return p * q;
-    }
-
-        const FONTE_EXTERNA_SYMBOL_MAP = {
-      'BRKB': 'BRK.B',
-      'BRKA': 'BRK.A',
-      'BFB': 'BF.B',
-      'BFA': 'BF.A'
-    };
-
-    function toFonteExternaSymbol(tk) {
-      let clean = String(tk || '').trim().toUpperCase();
-      clean = clean.replace(/[-.]R$/, '');
-      return FONTE_EXTERNA_SYMBOL_MAP[clean] || clean;
     }
 
     let _nyNowCacheTs = 0;
@@ -3517,11 +3403,7 @@
       return brt.mins >= aberturaMinsB3(brt.date) && brt.mins <= 17 * 60 + 30;
     }
 
-        function isUSUpdateWindowNow() {
-      return isMarketMonitoringActiveNow();
-    }
-
-    function getUSMarketSessionInfo(agora = new Date()) {
+        function getUSMarketSessionInfo(agora = new Date()) {
       const brt = getBRTDateParts(agora);
       const hoje = brt ? brt.date : '';
       const isHoliday = FERIADOS_B3.has(hoje);
@@ -3580,25 +3462,6 @@
       return 'Alvo muito longo para a volatilidade do ativo ( Prazo 30 dias )';
     }
 
-    function getLastVolRunInfo() {
-      try {
-        const raw = JSON.parse(localStorage.getItem(VOL_LAST_RUN_KEY) || 'null');
-        if (raw && raw.ts) return raw;
-      } catch (e) {}
-      let latestTs = null;
-      let latestTicker = '';
-      Object.entries(state.dados || {}).forEach(([tk, d]) => {
-        if (!ehIndiceNaoOperavel(tk) && toNum(d?.atrSemanal) > 0 && d?.atrUpdatedAt) {
-          const ts = Number(d.atrUpdatedAt);
-          if (isFinite(ts) && ts > 0 && (!latestTs || ts > latestTs)) {
-            latestTs = ts;
-            latestTicker = tk;
-          }
-        }
-      });
-      return latestTs ? { ts: latestTs, count: 1, sampleTicker: latestTicker } : null;
-    }
-
     function recordVolRunInfo(count, sampleTicker = '') {
       const info = { ts: Date.now(), count: Number(count) || 0, sampleTicker: sampleTicker || '' };
       try {
@@ -3650,12 +3513,6 @@
       }
 
       return false;
-    }
-
-    function toFonteExternaSymbolB(tk) {
-      let clean = String(tk || '').trim().toUpperCase().replace(/[-.]R$/, '');
-      const map = { 'BRKB': 'BRK-B', 'BRK.B': 'BRK-B', 'BRKA': 'BRK-A', 'BRK.A': 'BRK-A', 'BFB': 'BF-B', 'BF.B': 'BF-B', 'BFA': 'BF-A', 'BF.A': 'BF-A' };
-      return map[clean] || clean.replace(/\./g, '-');
     }
 
     const INDICES_NAO_OPERAVEIS = new Set(['IBOV', 'USDBRL', 'IFIX']);
@@ -3942,38 +3799,6 @@
       return foundCount;
     }
 
-        function calcWilderAtr14Pct(highs, lows, closes) {
-      const bars = [];
-      const n = Math.min(highs?.length || 0, lows?.length || 0, closes?.length || 0);
-      for (let i = 0; i < n; i++) {
-        const h = Number(highs[i]);
-        const l = Number(lows[i]);
-        const c = Number(closes[i]);
-        if (isFinite(h) && isFinite(l) && isFinite(c) && h > 0 && l > 0 && c > 0) {
-          bars.push({ h, l, c });
-        }
-      }
-      if (bars.length < 16) return null;
-      const trs = [];
-      for (let i = 1; i < bars.length; i++) {
-        const prevC = bars[i - 1].c;
-        const tr = Math.max(
-          bars[i].h - bars[i].l,
-          Math.abs(bars[i].h - prevC),
-          Math.abs(bars[i].l - prevC)
-        );
-        trs.push(tr);
-      }
-      if (trs.length < 14) return null;
-      let atr = trs.slice(0, 14).reduce((a, b) => a + b, 0) / 14;
-      for (let i = 14; i < trs.length; i++) {
-        atr = ((atr * 13) + trs[i]) / 14;
-      }
-      const lastClose = bars[bars.length - 1].c;
-      if (!(lastClose > 0) || !(atr > 0)) return null;
-      return Math.round((atr / lastClose) * 10000) / 100;
-    }
-
     async function fetchWeeklyAtrForTicker(rawTicker, opts = {}) {
       const tk = String(rawTicker || '').trim().toUpperCase();
       if (!tk || ehIndiceNaoOperavel(tk) || !cloudSecret) return null; // índice não tem volatilidade
@@ -4250,17 +4075,7 @@
       return false;
     }
 
-    const MARGENS_CACHE_KEY = 'mercado_a_vista_margens_cache_v1';
     let _saveCacheTimer = null;
-
-    function saveMargensCache() {
-      try {
-        localStorage.setItem(MARGENS_CACHE_KEY, JSON.stringify({
-          margens: state.margens || {},
-          margensUpdatedAt: state.margensUpdatedAt || null
-        }));
-      } catch (e) {}
-    }
 
     function saveCache(immediate = false) {
       // Painel funcional: toda alteração agenda salvamento na planilha.
@@ -6150,7 +5965,7 @@
           <td class="num">${excludedIndices.has(k) ? '<span class="muted" title="Índice: sem volatilidade">—</span>' : `<input type="number" step="0.01" value="${atrVal !== null ? atrVal : ''}" placeholder="—" style="width:92px;text-align:center" title="Volatilidade semanal em % (ATR 14)" onchange="updateTickerAtr('${k}', this.value)" />`}</td>
           <td>
             <div class="row-actions">
-              ${!excludedIndices.has(k) ? `<button class="btn sm" title="Zerar alertas apenas de ${k} (Navegador + alertas externos)" onclick="resetAlertsForTicker('${k}')">🔄</button>` : ''}
+              ${!excludedIndices.has(k) ? `<button class="btn sm" title="Zerar alertas apenas de ${k} (Navegador + Telegram)" onclick="window.resetAlertsForTicker('${k}')">🔄</button>` : ''}
               ${delBtnHtml}
             </div>
           </td>
@@ -6384,11 +6199,13 @@
 
       if ((isGasEnvironment || isCloudApiMode) && typeof window.saveDirectToFile === 'function') {
         try {
-          if (alsoClearAlerts && typeof gasCall === 'function') {
-            const res = await gasCall('resetalertas externosAlerts');
-            if (res && res.resetState) {
-              appliedResetState.globalVersion = Number(res.resetState.globalVersion) || Date.now();
-              appliedResetState.tickerVersions = {};
+          if (alsoClearAlerts && isCloudApiMode && typeof cloudCall === 'function'
+              && typeof cloudSecret !== 'undefined' && cloudSecret) {
+            const res = await cloudCall('resetTelegramAlerts');
+            const resetState = res && (res.alertResetState || res.resetState);
+            if (resetState) {
+              appliedResetState.globalVersion = Number(resetState.globalVersion) || Date.now();
+              appliedResetState.tickerVersions = { ...(resetState.tickerVersions || {}) };
               saveAppliedResetState();
             }
           }
@@ -7805,6 +7622,24 @@
         state.dados[cod] = { ...(state.dados[cod] || {}),
           preco: toNum(d.preco), variacao: toNum(d.variacao) || 0, fonte: d.fonte || 'yahoo' };
       });
+      // Banner + reset de alertas vindos da planilha (outros aparelhos /
+      // Telegram), no padrão do internacional. Desenho do triggerEval:
+      // - primeira carga (login, cloudLoaded ainda false): aplica banner e
+      //   reset SEM reavaliar aqui (false, igual ao initCloud do
+      //   internacional) — quem avalia é o renderAll do login, já com o
+      //   banner aplicado (as eventKeys do banner evitam redisparar o que
+      //   já está nele);
+      // - sync de 2 min (já logado): reset remoto novo REARMA e REAVALIA
+      //   na hora (true), igual ao syncPullBannerAlerts do internacional.
+      // Banner antes do reset: o reset limpa as chaves que o banner marcou
+      // como disparadas, para a reavaliação poder redisparar os níveis.
+      const primeiraCarga = !cloudLoaded;
+      if (Array.isArray(remote.bannerAlerts) || remote.bannerClearedAtMs) {
+        applySyncedBannerAlerts(remote.bannerAlerts, remote.bannerClearedAtMs || 0);
+      }
+      if (remote.alertResetState) {
+        syncRemoteResetState(remote.alertResetState, !primeiraCarga);
+      }
       state.dirty = false;
       state.lastUpdate = new Date().toLocaleString('pt-BR');
     }
@@ -7918,8 +7753,6 @@
       renderAll();
       return ok;
     }
-    function resetExemplos() { toast('Painel funcional: sem dados de exemplo — os dados vêm da planilha.', 'info'); }
-
     async function updatePricesFromDados(forcePick = false, silent = false) {
       if (!cloudSecret) return false;
       const tickers = [...new Set([
@@ -7992,10 +7825,55 @@
         autoSyncEmCurso = false;
       }
     }
+    // Vigia do pregão (igual ao internacional, janela B3): a cada 15s
+    // detecta abertura/fechamento e virada de dia; na abertura avisa e
+    // atualiza na hora, no fim da janela (17:30) faz a última atualização.
+    let marketWatcherTimer = null;
+    let lastKnownMarketOpen = null;
+    let lastKnownUpdateWindow = null;
+    let lastKnownBRTDate = '';
+    function vigiaPregaoB3() {
+      if (!cloudLoaded || !cloudSecret) return;
+      const nowOpen = isUSRegularHoursNow();
+      const nowWindow = isMarketMonitoringActiveNow();
+      const nowDate = getBRTDateParts(new Date())?.date || '';
+      if (lastKnownMarketOpen === null) {
+        lastKnownMarketOpen = nowOpen;
+        lastKnownUpdateWindow = nowWindow;
+        lastKnownBRTDate = nowDate;
+        return;
+      }
+      if (nowDate && nowDate !== lastKnownBRTDate) {
+        lastKnownBRTDate = nowDate;
+        renderIndices();
+        if (currentView === 'dados') renderDados();
+      }
+      if (nowOpen !== lastKnownMarketOpen) {
+        lastKnownMarketOpen = nowOpen;
+        renderIndices();
+        if (currentView === 'dados') renderDados();
+        if (nowOpen) {
+          toast('🟢 Mercado B3 aberto! Atualizando preços e índices...', 'info');
+          updatePricesFromDados(false, true);
+        } else {
+          updatePricesFromDados(false, true);
+        }
+      }
+      if (nowWindow !== lastKnownUpdateWindow) {
+        lastKnownUpdateWindow = nowWindow;
+        if (!nowWindow) updatePricesFromDados(false, true);
+        else renderAll();
+      }
+    }
     function ligarAutoSync(buscarAgora) {
       const btn = $('#btnAutoPricesTop');
       if (!autoQuotesTimer) {
         autoQuotesTimer = setInterval(sincronizarEstadoEPrecos, 2 * 60 * 1000);
+      }
+      if (!marketWatcherTimer) {
+        lastKnownMarketOpen = null;
+        vigiaPregaoB3();
+        marketWatcherTimer = setInterval(vigiaPregaoB3, 15000);
       }
       if (btn) { btn.textContent = '⏱️ Auto 2m: ON'; btn.classList.add('auto-on'); }
       if (buscarAgora) sincronizarEstadoEPrecos();
@@ -8004,6 +7882,7 @@
       const btn = $('#btnAutoPricesTop');
       if (autoQuotesTimer) {
         clearInterval(autoQuotesTimer); autoQuotesTimer = null;
+        if (marketWatcherTimer) { clearInterval(marketWatcherTimer); marketWatcherTimer = null; }
         if (btn) { btn.textContent = '⏱️ Auto 2m: OFF'; btn.classList.remove('auto-on'); }
         toast('⏱️ Sincronização automática desligada.');
       } else {
@@ -8011,6 +7890,143 @@
         toast('⏱️ Estado + cotações a cada 2 minutos (adia se houver edição aberta).');
       }
     }
+
+    // ---------- Banner sincronizado + Zerar Alertas unificado ----------
+    // Igual ao internacional: banner ida-e-volta com a planilha (outros
+    // aparelhos) e Zerar Alertas limpa navegador + banner + Telegram,
+    // propagando a versão de reset para os outros aparelhos rearmarem.
+    // Backend devolve bannerAlerts já no formato do painel
+    // {key,eventKey,ativo,cls,text,time,ts}, bannerClearedAtMs e
+    // alertResetState; nomes antigos (alerts/clearedAtMs/resetState) são
+    // aceitos como reserva.
+    let bannerSyncInFlight = false;
+    window.syncPullBannerAlerts = async function () {
+      if (bannerSyncInFlight || !cloudLoaded || !cloudSecret) return;
+      bannerSyncInFlight = true;
+      try {
+        const res = await cloudCall('getBannerAlerts');
+        const alerts = Array.isArray(res.bannerAlerts) ? res.bannerAlerts : res.alerts;
+        if (Array.isArray(alerts) || res.bannerClearedAtMs || res.clearedAtMs) {
+          applySyncedBannerAlerts(alerts, res.bannerClearedAtMs || res.clearedAtMs || 0);
+        }
+        const resetState = res.alertResetState || res.resetState;
+        if (resetState) syncRemoteResetState(resetState, true);
+      } catch (e) {
+      } finally {
+        bannerSyncInFlight = false;
+      }
+    };
+
+    window.syncPushBannerAlerts = async function (items) {
+      if (!cloudLoaded || !cloudSecret || !Array.isArray(items) || !items.length) return;
+      try {
+        const res = await cloudCall('pushBannerAlerts', { items });
+        const alerts = Array.isArray(res.bannerAlerts) ? res.bannerAlerts : res.alerts;
+        if (Array.isArray(alerts)) {
+          applySyncedBannerAlerts(alerts, res.bannerClearedAtMs || res.clearedAtMs || 0);
+        }
+      } catch (e) {}
+    };
+
+    window.syncClearBannerAlerts = async function () {
+      if (!cloudLoaded || !cloudSecret) return;
+      try {
+        const res = await cloudCall('clearBannerAlerts');
+        setLocalBannerClearedAt(res.bannerClearedAtMs || res.clearedAtMs || Date.now());
+        await saveDirectToFile(true, '🧹 Alertas limpos em todos os dispositivos e salvos na planilha!');
+      } catch (err) {
+        toast('⚠️ Alertas limpos localmente, mas erro ao sincronizar: ' + err.message, 'warn');
+      }
+    };
+
+    // Foco da janela puxa o banner (se logado), igual ao internacional.
+    // A sync de 2 min também aplica banner/reset via aplicarEstadoRemoto.
+    window.addEventListener('focus', () => {
+      if (cloudLoaded && cloudSecret && $('#content')?.style.display !== 'none') {
+        window.syncPullBannerAlerts();
+      }
+    });
+
+    // Sobrescreve: Zerar Alertas unificado (navegador + banner + Telegram +
+    // outros aparelhos + planilha), igual ao internacional.
+    window.resetAlertsMemory = async function () {
+      if (!cloudLoaded || !cloudSecret) { toast('Faça login para zerar os alertas.', 'warn'); return; }
+      const btn = document.querySelector('#btnResetAlertsTop');
+      const prevTxt = btn ? btn.textContent : '';
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ Zerando...'; }
+      firedAlertKeys.clear();
+      firedEventKeys.clear();
+      saveFiredAlerts();
+      saveFiredEventKeys();
+      alertsSeeded = true;
+      evaluateAlerts(state.ops.map(enrichOp));
+      const count = firedAlertKeys.size;
+      try {
+        const res = await cloudCall('resetTelegramAlerts');
+        const resetState = res.alertResetState || res.resetState;
+        if (resetState) {
+          appliedResetState.globalVersion = Number(resetState.globalVersion) || Date.now();
+          appliedResetState.tickerVersions = { ...(resetState.tickerVersions || {}) };
+          saveAppliedResetState();
+        }
+        if (alertHistory.length > 0) {
+          await window.syncPushBannerAlerts(alertHistory);
+        }
+        await saveDirectToFile(true, count > 0
+          ? `🔄 Alertas zerados em todos os dispositivos (${count} ativo(s) reenviado(s)) e salvos na planilha!`
+          : '🔄 Alertas zerados em todos os dispositivos e sincronizados com a planilha!');
+      } catch (err) {
+        toast('⚠️ Alertas do navegador zerados, mas erro ao sincronizar: ' + err.message, 'warn');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = prevTxt || '🔄 Zerar Alertas'; }
+      }
+    };
+
+    // Sobrescreve: Zerar Alertas de 1 ativo (navegador + banner + Telegram +
+    // outros aparelhos + planilha), igual ao internacional.
+    window.resetAlertsForTicker = async function (rawTicker) {
+      const tk = String(rawTicker || '').trim().toUpperCase();
+      if (!tk) return;
+      if (!cloudLoaded || !cloudSecret) { toast('Faça login para zerar os alertas.', 'warn'); return; }
+      firedAlertKeys.forEach(k => {
+        const parts = String(k).split(':');
+        if (parts[2] && parts[2].trim().toUpperCase() === tk) firedAlertKeys.delete(k);
+      });
+      firedEventKeys.forEach(ek => {
+        if (String(ek).split(':')[0].trim().toUpperCase() === tk) firedEventKeys.delete(ek);
+      });
+      saveFiredAlerts();
+      saveFiredEventKeys();
+      alertHistory = alertHistory.filter(a => {
+        const aTk = String(a.ativo || '').trim().toUpperCase();
+        if (aTk) return aTk !== tk;
+        return !new RegExp(':\\s*' + tk.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(String(a.text || ''));
+      });
+      saveLocalBannerAlerts();
+      renderAlertBanner();
+      try {
+        const [resTg] = await Promise.all([
+          cloudCall('resetTelegramAlertsForTicker', { ticker: tk }),
+          cloudCall('removeBannerAlertsForTicker', { ticker: tk }).catch(() => null)
+        ]);
+        const resetState = resTg && (resTg.alertResetState || resTg.resetState);
+        if (resetState && resetState.tickerVersions && resetState.tickerVersions[tk]) {
+          appliedResetState.tickerVersions[tk] = Number(resetState.tickerVersions[tk]) || Date.now();
+          saveAppliedResetState();
+        }
+        alertsSeeded = true;
+        evaluateAlerts(state.ops.map(enrichOp), tk);
+        const tkBannerItems = alertHistory.filter(a => String(a.ativo || '').trim().toUpperCase() === tk);
+        if (tkBannerItems.length > 0) {
+          await window.syncPushBannerAlerts(tkBannerItems);
+        }
+        await saveDirectToFile(true, tkBannerItems.length > 0
+          ? `🔄 Alertas de ${tk} zerados em todos os dispositivos, reenviados e salvos na planilha!`
+          : `🔄 Alertas de ${tk} zerados em todos os dispositivos e salvos na planilha!`);
+      } catch (err) {
+        toast(`⚠️ Alertas locais de ${tk} zerados, mas erro ao sincronizar: ` + err.message, 'warn');
+      }
+    };
 
     // ---------- Teto por ordem (selo na aba Dados) e Trocar Senha (Opções Extras) ----------
     function cfgErro(msg) {
@@ -8106,6 +8122,7 @@
       setTimeout(() => document.getElementById('cloudAuthSecretInput')?.focus(), 60);
     }
 
+    let agendaAutoFetchedOnce = false;
     async function tentarLogin(senha) {
       cloudSecret = senha;
       const remote = await cloudCall('loadStateFromSheet');
@@ -8113,12 +8130,23 @@
       cloudLoaded = true;
       try { localStorage.setItem('mercado_a_vista_secret', senha); } catch (e) {}
       document.getElementById('cloudAuthModal')?.classList.remove('open');
+      // Abertura igual ao internacional: aquece logos das abertas/pendentes
+      // (teto de 1,5s, falha de logo não impede o login), mostra o painel,
+      // dispara a volatilidade pendente automática e busca Agenda &
+      // Balanços 1x em silêncio (depois, só no botão; guarda evita duplicar
+      // se o login repetir na mesma sessão).
+      try { await preloadPriorityLogos(1500); } catch (e) {}
       showApp();
       updateTelegramUI(false);
       renderAll();
       setSyncStatus('☁️ Conectado à planilha');
       toast('Mercado à Vista conectado. Cotações Yahoo com ~15 min de atraso.', 'ok', { flag: 'BR' });
       ligarAutoSync(false);
+      maybeAutoFetchPendingVol();
+      if (!agendaAutoFetchedOnce) {
+        agendaAutoFetchedOnce = true;
+        fetchAgendaEBalancos(true);
+      }
       updatePricesFromDados(false, true);
     }
 
@@ -8429,13 +8457,6 @@
     $('#btnAutoPricesTop').addEventListener('click', toggleAutoPrices);
     $('#btnFetchPendingAtr')?.addEventListener('click', () => fetchAtrForPendingOps({ silent: false, force: false, allowSaturdayCycle: isSaturdayInSP() }));
     $('#btnFetchMissingLogos')?.addEventListener('click', () => fetchMissingLogos({ silent: false, maxBatch: 25 }));
-    $('#btnFetchMargins')?.addEventListener('click', () => {
-      if (typeof window.fetchMarginsOnlineCloud === 'function') {
-        window.fetchMarginsOnlineCloud();
-      } else {
-        toast('A atualização online de margens está disponível no modo nuvem / Web.', 'warn');
-      }
-    });
     $('#filePricesInput').addEventListener('change', e => {
       if (e.target.files.length) importPricesFile(e.target.files[0]);
       e.target.value = '';
@@ -8856,7 +8877,7 @@
       }
     }
 
-    async function sendLocalWindowsPopup(title, body, type = 'entrada') { return false; }
+
 
         function blinkTabTitle(alertMsg) {
       if (!document.hidden) return;
@@ -9007,7 +9028,6 @@
       scheduleAutoSaveAfterAlert();
       playAlertSound(cls);
       sendWindowsNotification(title, text);
-      sendLocalWindowsPopup(title, text, cls);
       blinkTabTitle(`🔔 ${title}`);
       toast(`${title}: ${text}`, cls === 'stop' ? 'err' : (cls === 'entrada' ? 'warn' : (cls === 'umxum' ? 'info' : 'ok')));
     }
@@ -9167,25 +9187,21 @@
       playAlertSound('alvo');
       soundEnabled = prevSound;
 
-      const sentWin = sendWindowsNotification('🔔 Teste de Alerta — Trade Control', 'Notificação do Windows e alerta sonoro funcionando!');
-      const sentPopup = await sendLocalWindowsPopup('🔔 Teste de Alerta — Trade Control', 'Janela flutuante do Windows funcionando por cima de qualquer app!', 'alvo');
-      const okVisual = sentWin || sentPopup;
+      const sentNotif = sendWindowsNotification('🔔 Teste de Alerta — Mercado à Vista', 'Notificação do navegador e alerta sonoro funcionando!');
       alertHistory.unshift({
         cls: 'alvo',
-        text: '🔔 TESTE DE ALERTA — Som disparado' + (sentPopup ? ' + Janela flutuante do Windows exibida!' : (sentWin ? ' + Notificação do Windows enviada!' : ' (Abra pelo Abrir_Trade_Control.bat para exibir janela no Windows)')),
+        text: '🔔 TESTE DE ALERTA — Som disparado' + (sentNotif ? ' + Notificação do navegador enviada!' : ' (notificação do navegador não autorizada ou bloqueada)'),
         time: fmtAlertDateTime(new Date())
       });
       renderAlertBanner();
-      if (sentPopup) {
-        toast('✅ Alerta de teste exibido na tela do Windows!');
-      } else if (sentWin) {
-        toast('✅ Alerta de teste enviado (Som + Windows)!');
+      if (sentNotif) {
+        toast('✅ Alerta de teste enviado (Som + notificação do navegador)!');
       } else {
-        toast('🔔 Som OK! Abra pelo Abrir_Trade_Control.bat atualizado para subir a janela no Windows.', 'warn');
+        toast('🔔 Som OK! Autorize as notificações do navegador para ver o aviso na tela.', 'warn');
       }
     }
 
-    function resetAlertsMemory() {
+        function resetAlertsMemory() {
       firedAlertKeys.clear();
       saveFiredAlerts();
       alertsSeeded = true;
@@ -9240,7 +9256,7 @@
 
     $('#btnSoundTop').addEventListener('click', toggleSound);
     $('#btnSideTestAlert').addEventListener('click', testAlertNow);
-    $('#btnResetAlertsTop').addEventListener('click', resetAlertsMemory);
+    $('#btnResetAlertsTop').addEventListener('click', () => window.resetAlertsMemory());
     $('#btnClearAlerts').addEventListener('click', clearAllBannerAlerts);
 
     try {
@@ -9339,107 +9355,6 @@
       return '<span class="badge badge-yellow">Aguardando</span>';
     }
 
-    function getEventDayKey(ev) {
-      if (ev.dayKey === 'today' || ev.dayKey === 'tomorrow') return ev.dayKey;
-      const t = agendaCache.today || todayISO();
-      if (ev.date && ev.date === t) return 'today';
-      return 'tomorrow';
-    }
-
-    function getNewsTitlePT(ev) {
-      if (!ev) return 'Evento de Alto Impacto';
-      const title = String(ev.title || '').trim();
-      const orig = String(ev.titleOrig || '').trim();
-      if (title && orig && title.toLowerCase() !== orig.toLowerCase()) return title;
-      const raw = title || orig;
-      if (!raw) return 'Evento de Alto Impacto';
-
-      let working = raw;
-      let periodSuffix = '';
-      const parenMatch = working.match(/\s*\(([^)]+)\)\s*$/);
-      if (parenMatch) {
-        const monthMap = {
-          jan: 'Jan', feb: 'Fev', mar: 'Mar', apr: 'Abr', may: 'Mai', jun: 'Jun',
-          jul: 'Jul', aug: 'Ago', sep: 'Set', oct: 'Out', nov: 'Nov', dec: 'Dez',
-          q1: '1º Tri', q2: '2º Tri', q3: '3º Tri', q4: '4º Tri'
-        };
-        const parteMes = parenMatch[1].trim();
-        periodSuffix = ` (${monthMap[parteMes.toLowerCase()] || parteMes})`;
-        working = working.slice(0, parenMatch.index).trim();
-      }
-
-      const tags = [];
-      let changed = true;
-      while (changed) {
-        changed = false;
-        const m = working.match(/\s+(MoM|QoQ|YoY|Prel|Preliminary|Flash|Adv|Advance|Final|Est)$/i);
-        if (m) {
-          const k = m[1].toLowerCase();
-          if (k === 'mom') tags.unshift('Mensal');
-          else if (k === 'qoq') tags.unshift('Trimestral');
-          else if (k === 'yoy') tags.unshift('Anual');
-          else if (k === 'prel' || k === 'preliminary' || k === 'flash') tags.unshift('Prévia');
-          else if (k === 'adv' || k === 'advance') tags.unshift('1ª Prévia');
-          else if (k === 'final') tags.unshift('Final');
-          working = working.slice(0, m.index).trim();
-          changed = true;
-        }
-      }
-
-      const c = String(ev.country || '').toUpperCase();
-      const dict = {
-        'non farm payrolls': 'Payroll (Folha de Pagamento Não Agrícola)',
-        'non-farm payrolls': 'Payroll (Folha de Pagamento Não Agrícola)',
-        'initial jobless claims': 'Pedidos Iniciais de Seguro-Desemprego',
-        'continuing jobless claims': 'Pedidos Contínuos de Seguro-Desemprego',
-        'unemployment rate': 'Taxa de Desemprego',
-        'average hourly earnings': 'Ganho Médio por Hora Trabalhada',
-        'adp employment change': 'Variação de Empregos Privados ADP',
-        'jolts job openings': 'Ofertas de Emprego JOLTS',
-        'core inflation rate': c === 'BR' ? 'Núcleo do IPCA (Inflação)' : 'Núcleo do IPC (Inflação ao Consumidor)',
-        'inflation rate': c === 'BR' ? 'IPCA (Inflação ao Consumidor)' : 'IPC (Inflação ao Consumidor)',
-        'mid-month inflation rate': 'IPCA-15 (Prévia da Inflação)',
-        'core ppi': 'Núcleo do IPP (Inflação ao Produtor)',
-        'ppi': 'IPP (Inflação ao Produtor)',
-        'core pce price index': 'Núcleo do Índice de Preços PCE',
-        'pce price index': 'Índice de Preços PCE',
-        'fed interest rate decision': 'Decisão da Taxa de Juros do Fed',
-        'interest rate decision': c === 'BR' ? 'Decisão da Taxa Selic (COPOM)' : 'Decisão da Taxa de Juros',
-        'fomc press conference': 'Coletiva de Imprensa do FOMC',
-        'fomc minutes': 'Ata do FOMC',
-        'fomc economic projections': 'Projeções Econômicas do FOMC',
-        'fed chair powell speech': 'Discurso de Jerome Powell (Presidente do Fed)',
-        'gdp growth rate': 'Crescimento do PIB',
-        'gdp price index': 'Índice de Preços do PIB',
-        'retail sales': 'Vendas no Varejo',
-        'core retail sales': 'Núcleo das Vendas no Varejo',
-        'ism manufacturing pmi': 'PMI Industrial ISM',
-        'ism services pmi': 'PMI de Serviços ISM',
-        'ism non-manufacturing pmi': 'PMI de Serviços ISM',
-        's&p global manufacturing pmi': 'PMI Industrial S&P Global',
-        's&p global services pmi': 'PMI de Serviços S&P Global',
-        's&p global composite pmi': 'PMI Composto S&P Global',
-        'michigan consumer sentiment': 'Sentimento do Consumidor (Univ. Michigan)',
-        'cb consumer confidence': 'Confiança do Consumidor (Conference Board)',
-        'durable goods orders': 'Pedidos de Bens Duráveis',
-        'industrial production': 'Produção Industrial',
-        'building permits': 'Licenças de Construção',
-        'housing starts': 'Construção de Novas Moradias',
-        'existing home sales': 'Vendas de Casas Usadas',
-        'new home sales': 'Vendas de Casas Novas',
-        'balance of trade': 'Balança Comercial',
-        'personal income': 'Renda Pessoal',
-        'personal spending': 'Gastos Pessoais',
-        'crude oil stocks change': 'Estoques de Petróleo Bruto',
-        'eia crude oil stocks change': 'Estoques de Petróleo Bruto (EIA)'
-      };
-
-      const translated = dict[working.toLowerCase()];
-      if (!translated) return raw;
-      const suffixStr = (tags.length ? ' — ' + tags.join(', ') : '') + periodSuffix;
-      return translated + suffixStr;
-    }
-
     function computeAgendaData(enriched) {
       const monitored = getMonitoredAssetsMap(enriched);
       const tickers = Object.keys(monitored).sort();
@@ -9459,6 +9374,57 @@
 
         function updateAgendaHeader(agendaData) {
       const { tickers, earningsRows, allEvents } = agendaData;
+      // Badge 🔥 Próx. Notícia (igual ao internacional): próximo evento de
+      // alto impacto de hoje do calendário econômico (BR/EUA) e/ou balanço
+      // de hoje com hora parseável, em até 30 min (hora BRT). Fora da
+      // janela o badge some. Título (title) com os eventos do mesmo horário.
+      const nextNewsEl = $('#nextNewsBadge');
+      if (nextNewsEl) {
+        const nowBRT = agendaData.nowBRT || getNowBRTParts();
+        const hojeNews = (nowBRT && nowBRT.date) || todayISO();
+        const nowMins = nowBRT ? nowBRT.mins : null;
+        const parseHoraMins = v => {
+          const m = String(v || '').trim().match(/^(\d{1,2}):(\d{2})/);
+          if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return null;
+          return Number(m[1]) * 60 + Number(m[2]);
+        };
+        const fmtMins = mins => String(Math.floor(mins / 60)).padStart(2, '0') + ':' + String(mins % 60).padStart(2, '0');
+        const candidatos = [];
+        (Array.isArray(agendaCache.economico) ? agendaCache.economico : []).forEach(e => {
+          if (!e || e.data !== hojeNews) return;
+          const imp = String(e.impacto || '').toLowerCase();
+          if (imp !== 'high' && imp !== 'alto') return;
+          const mins = parseHoraMins(e.hora);
+          if (mins === null) return;
+          candidatos.push({ mins, pais: e.pais === 'BR' ? 'BR' : 'EUA', titulo: tituloEventoEconomicoPT(e) });
+        });
+        (earningsRows || []).forEach(e => {
+          if (!e || e.daysLeft !== 0) return;
+          const mins = parseHoraMins(e.hour || e.hora);
+          if (mins === null) return;
+          candidatos.push({ mins, pais: 'BR', titulo: 'Balanço ' + e.ativo });
+        });
+        (allEvents || []).forEach(e => {
+          if (!e || e.data !== hojeNews) return;
+          const mins = parseHoraMins(e.hora || e.hour);
+          if (mins === null) return;
+          candidatos.push({ mins, pais: 'BR', titulo: [e.ticker, e.evento].filter(Boolean).join(' — ') || 'Evento do ativo' });
+        });
+        const proximos = (nowMins === null ? [] : candidatos
+          .filter(c => c.mins >= nowMins && c.mins - nowMins <= 30))
+          .sort((a, b) => a.mins - b.mins);
+        const nextEv = proximos[0] || null;
+        if (nextEv) {
+          const titulos = [...new Set(proximos.filter(c => c.mins === nextEv.mins).map(c => c.titulo))].join(' • ');
+          nextNewsEl.style.display = 'inline-flex';
+          nextNewsEl.className = 'badge badge-red';
+          nextNewsEl.textContent = `🔥 Próx. Notícia: ${fmtMins(nextEv.mins)} (${nextEv.pais})`;
+          nextNewsEl.title = `🔥 ${fmtMins(nextEv.mins)} (${nextEv.pais}): ${titulos} — Clique para abrir a Agenda`;
+        } else {
+          nextNewsEl.style.display = 'none';
+          nextNewsEl.textContent = '';
+        }
+      }
       const pillEl = $('#pillAgenda');
       if (pillEl) pillEl.textContent = allEvents.length;
       const lastTime = agendaCache.fetchedAt || noticiasCache.fetchedAt;
