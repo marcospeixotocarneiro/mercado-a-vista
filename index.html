@@ -1978,7 +1978,6 @@
           <button class="btn" id="btnAutoPricesTop" style="display:none" title="Atualização de dados a cada 2 minutos (estado da planilha + cotações; adia se houver edição aberta)">⏱️ Auto 2m: OFF</button>
           <button class="btn auto-on" id="btnSoundTop" style="display:none" title="Ligar/desligar alertas sonoros e notificações do Windows">🔔 Som: ON</button>
           <button class="btn auto-on" id="btnTelegramTop" style="display:none" title="Ligar/desligar alertas automáticos no Telegram"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" style="flex-shrink:0;vertical-align:middle"><circle cx="12" cy="12" r="12" fill="#26A5E4"/><path fill="#fff" d="M17.57 7.18c.18-.74-.27-1.03-.76-.85L5.72 10.6c-.75.29-.74.71-.13.9l2.84.89 6.59-4.16c.31-.2.6-.09.36.12l-5.34 4.82-.2 2.99c.29 0 .42-.13.59-.29l1.41-1.37 2.93 2.16c.54.3.93.14 1.06-.5l1.74-8.98z"/></svg><span>Telegram: ON</span></button>
-          <button class="btn auto-on" id="btnalertas externosTop" style="display:none" title="Ligar/desligar alertas automáticos no alertas externos"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" style="flex-shrink:0;vertical-align:middle"><circle cx="12" cy="12" r="12" fill="#26A5E4"/><path fill="#fff" d="M17.57 7.18c.18-.74-.27-1.03-.76-.85L5.72 10.6c-.75.29-.74.71-.13.9l2.84.89 6.59-4.16c.31-.2.6-.09.36.12l-5.34 4.82-.2 2.99c.29 0 .42-.13.59-.29l1.41-1.37 2.93 2.16c.54.3.93.14 1.06-.5l1.74-8.98z"/></svg><span>alertas externos: ON</span></button>
           <button class="btn" id="btnResetAlertsTop" style="display:none" title="Zerar memória local de alertas para disparar novamente os níveis atingidos">🔄 Zerar Alertas</button>
           <button class="btn" id="btnResetExemplos" style="display:none" title="Apaga as alterações locais e volta aos dados de exemplo">🔄 Exemplos</button>
           <button class="btn success" id="btnSaveDirectTop" style="display:none">💾 Salvar na planilha</button>
@@ -3242,34 +3241,41 @@
     function fmtHHMM(val) {
       if (!val) return '';
       const today = todayISO();
-      if (val instanceof Date && !isNaN(val)) {
-        const iso = val.getFullYear() + '-' + String(val.getMonth() + 1).padStart(2, '0') + '-' + String(val.getDate()).padStart(2, '0');
-        const hhmm = val.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-        if (iso !== today) {
-          return `${String(val.getDate()).padStart(2, '0')}/${String(val.getMonth() + 1).padStart(2, '0')} ${hhmm}`;
-        }
-        return hhmm;
-      }
+      const fmtBRT = d => {
+        const partes = {};
+        new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo',
+          day: '2-digit', month: '2-digit', year: 'numeric',
+          hour: '2-digit', minute: '2-digit', hour12: false
+        }).formatToParts(d).forEach(p => { partes[p.type] = p.value; });
+        const iso = partes.year + '-' + partes.month + '-' + partes.day;
+        const hhmm = partes.hour + ':' + partes.minute;
+        return iso !== today ? partes.day + '/' + partes.month + ' ' + hhmm : hhmm;
+      };
+      if (val instanceof Date && !isNaN(val)) return fmtBRT(val);
       const s = String(val).trim();
+      if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(s) && /(Z|[+-]\d{2}:?\d{2})$/.test(s)) {
+        const d = new Date(s);
+        if (!isNaN(d)) return fmtBRT(d);
+      }
       const tm = s.match(/(\d{1,2}:\d{2})(?::\d{2})?/);
       const hhmm = tm ? tm[1].padStart(5, '0') : '';
       const br = s.match(/(\d{2})\/(\d{2})\/(\d{2,4})/);
       if (br) {
         const yyyy = br[3].length === 2 ? ('20' + br[3]) : br[3];
-        const iso = `${yyyy}-${br[2]}-${br[1]}`;
-        if (iso !== today) return hhmm ? `${br[1]}/${br[2]} ${hhmm}` : `${br[1]}/${br[2]}`;
+        const iso = yyyy + '-' + br[2] + '-' + br[1];
+        if (iso !== today) return hhmm ? br[1] + '/' + br[2] + ' ' + hhmm : br[1] + '/' + br[2];
         return hhmm || s;
       }
       const isoM = s.match(/(\d{4})-(\d{2})-(\d{2})/);
       if (isoM) {
-        const iso = `${isoM[1]}-${isoM[2]}-${isoM[3]}`;
-        if (iso !== today) return hhmm ? `${isoM[3]}/${isoM[2]} ${hhmm}` : `${isoM[3]}/${isoM[2]}`;
+        const iso = isoM[1] + '-' + isoM[2] + '-' + isoM[3];
+        if (iso !== today) return hhmm ? isoM[3] + '/' + isoM[2] + ' ' + hhmm : isoM[3] + '/' + isoM[2];
         return hhmm || s;
       }
       return hhmm || s;
     }
 
-    function daysBetween(d1ISO, d2ISO) {
+        function daysBetween(d1ISO, d2ISO) {
       if (!d1ISO) return 0;
       const a = new Date(d1ISO + 'T00:00:00');
       const b = d2ISO ? new Date(d2ISO + 'T00:00:00') : new Date(todayISO() + 'T00:00:00');
