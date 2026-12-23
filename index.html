@@ -3317,10 +3317,15 @@
       return '';
     }
 
-    function toast(msg, type = 'ok') {
+    function toast(msg, type = 'ok', opts) {
       const el = document.createElement('div');
       el.className = 'toast' + (type === 'warn' ? ' warn' : type === 'err' ? ' err' : type === 'info' ? ' info' : '');
-      el.textContent = msg;
+      if (opts && opts.flag === 'BR') {
+        el.innerHTML = '<svg width="16" height="11" viewBox="0 0 20 14" style="border-radius:2px;vertical-align:-1px;margin-right:6px"><rect width="20" height="14" fill="#009739"/><polygon points="10,1.5 18.5,7 10,12.5 1.5,7" fill="#FEDD00"/><circle cx="10" cy="7" r="2.8" fill="#012169"/></svg>';
+        el.appendChild(document.createTextNode(msg));
+      } else {
+        el.textContent = msg;
+      }
       $('#toastWrap').appendChild(el);
       setTimeout(() => el.remove(), 3400);
     }
@@ -8071,7 +8076,7 @@
       showApp();
       renderAll();
       setSyncStatus('☁️ Conectado à planilha');
-      toast('🇧🇷 Mercado à Vista conectado. Cotações Yahoo com ~15 min de atraso.');
+      toast('Mercado à Vista conectado. Cotações Yahoo com ~15 min de atraso.', 'ok', { flag: 'BR' });
       ligarAutoSync(false);
       updatePricesFromDados(false, true);
     }
@@ -9464,12 +9469,12 @@
           <div class="card" style="--accent:var(--red)">
             <div class="label">🔥 Alto Impacto Hoje</div>
             <div class="value ${evHoje.length ? 'negative' : ''}">${evHoje.length}</div>
-            <div class="sub">🇺🇸 EUA ${cHoje.us} • 🇧🇷 Brasil ${cHoje.br}</div>
+            <div class="sub"><svg width="14" height="10" viewBox="0 0 20 14" style="border-radius:2px;vertical-align:-1px;margin-right:4px"><rect width="20" height="14" fill="#fff"/><g fill="#B22234"><rect y="0" width="20" height="1.08"/><rect y="2.15" width="20" height="1.08"/><rect y="4.31" width="20" height="1.08"/><rect y="6.46" width="20" height="1.08"/><rect y="8.62" width="20" height="1.08"/><rect y="10.77" width="20" height="1.08"/><rect y="12.92" width="20" height="1.08"/></g><rect width="9" height="7.54" fill="#3C3B6E"/></svg>EUA ${cHoje.us} • <svg width="14" height="10" viewBox="0 0 20 14" style="border-radius:2px;vertical-align:-1px;margin-right:4px"><rect width="20" height="14" fill="#009739"/><polygon points="10,1.5 18.5,7 10,12.5 1.5,7" fill="#FEDD00"/><circle cx="10" cy="7" r="2.8" fill="#012169"/></svg>Brasil ${cHoje.br}</div>
           </div>
           <div class="card" style="--accent:var(--yellow)">
             <div class="label">⏭️ Alto Impacto Amanhã</div>
             <div class="value">${evAmanha.length}</div>
-            <div class="sub">🇺🇸 EUA ${cAmanha.us} • 🇧🇷 Brasil ${cAmanha.br}</div>
+            <div class="sub"><svg width="14" height="10" viewBox="0 0 20 14" style="border-radius:2px;vertical-align:-1px;margin-right:4px"><rect width="20" height="14" fill="#fff"/><g fill="#B22234"><rect y="0" width="20" height="1.08"/><rect y="2.15" width="20" height="1.08"/><rect y="4.31" width="20" height="1.08"/><rect y="6.46" width="20" height="1.08"/><rect y="8.62" width="20" height="1.08"/><rect y="10.77" width="20" height="1.08"/><rect y="12.92" width="20" height="1.08"/></g><rect width="9" height="7.54" fill="#3C3B6E"/></svg>EUA ${cAmanha.us} • <svg width="14" height="10" viewBox="0 0 20 14" style="border-radius:2px;vertical-align:-1px;margin-right:4px"><rect width="20" height="14" fill="#009739"/><polygon points="10,1.5 18.5,7 10,12.5 1.5,7" fill="#FEDD00"/><circle cx="10" cy="7" r="2.8" fill="#012169"/></svg>Brasil ${cAmanha.br}</div>
           </div>
           <div class="card" style="--accent:var(--cyan)">
             <div class="label">📅 Balanços (próx. 14 dias)</div>
@@ -9478,7 +9483,7 @@
           </div>
           <div class="card" style="--accent:var(--blue)">
             <div class="label">🌎 Total EUA / Brasil</div>
-            <div class="value" style="font-size:18px">🇺🇸 ${cTotal.us} • 🇧🇷 ${cTotal.br}</div>
+            <div class="value" style="font-size:18px"><svg width="14" height="10" viewBox="0 0 20 14" style="border-radius:2px;vertical-align:-1px;margin-right:4px"><rect width="20" height="14" fill="#fff"/><g fill="#B22234"><rect y="0" width="20" height="1.08"/><rect y="2.15" width="20" height="1.08"/><rect y="4.31" width="20" height="1.08"/><rect y="6.46" width="20" height="1.08"/><rect y="8.62" width="20" height="1.08"/><rect y="10.77" width="20" height="1.08"/><rect y="12.92" width="20" height="1.08"/></g><rect width="9" height="7.54" fill="#3C3B6E"/></svg>EUA ${cTotal.us} • <svg width="14" height="10" viewBox="0 0 20 14" style="border-radius:2px;vertical-align:-1px;margin-right:4px"><rect width="20" height="14" fill="#009739"/><polygon points="10,1.5 18.5,7 10,12.5 1.5,7" fill="#FEDD00"/><circle cx="10" cy="7" r="2.8" fill="#012169"/></svg>Brasil ${cTotal.br}</div>
             <div class="sub">${lastTime ? 'Atualizado ' + fmtHHMM(lastTime) : 'Clique em Atualizar'} • ${tickers.length} ativo(s) monitorado(s)</div>
           </div>`;
       }
@@ -9569,8 +9574,8 @@
           : e.data === amanha ? '<span class="badge badge-yellow">Amanhã</span>'
           : `<strong>${fmtDateBR(e.data)}</strong>`;
         const paisBadge = e.pais === 'BR'
-          ? '<span class="badge badge-green">🇧🇷 Brasil</span>'
-          : '<span class="badge badge-muted">🇺🇸 EUA</span>';
+          ? '<span class="badge badge-green"><svg width="14" height="10" viewBox="0 0 20 14" style="border-radius:2px;vertical-align:-1px;margin-right:4px"><rect width="20" height="14" fill="#009739"/><polygon points="10,1.5 18.5,7 10,12.5 1.5,7" fill="#FEDD00"/><circle cx="10" cy="7" r="2.8" fill="#012169"/></svg>Brasil</span>'
+          : '<span class="badge badge-muted"><svg width="14" height="10" viewBox="0 0 20 14" style="border-radius:2px;vertical-align:-1px;margin-right:4px"><rect width="20" height="14" fill="#fff"/><g fill="#B22234"><rect y="0" width="20" height="1.08"/><rect y="2.15" width="20" height="1.08"/><rect y="4.31" width="20" height="1.08"/><rect y="6.46" width="20" height="1.08"/><rect y="8.62" width="20" height="1.08"/><rect y="10.77" width="20" height="1.08"/><rect y="12.92" width="20" height="1.08"/></g><rect width="9" height="7.54" fill="#3C3B6E"/></svg>EUA</span>';
         const impBadge = e.impacto === 'high' ? '<span class="badge badge-red">🔥 Alto</span>'
           : e.impacto === 'medium' ? '<span class="badge badge-orange">Médio</span>'
           : '<span class="badge badge-muted">Feriado</span>';
