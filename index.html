@@ -5034,12 +5034,22 @@
         return sum + (mVal !== null ? mVal : 0);
       }, 0);
       const margemRealPct = realM.saldoFechado > 0 ? (margemRealUsada / realM.saldoFechado) : 0;
+      const valorAbertoPorTipo = (ehVenda) => openReal.reduce((sum, o) => {
+        if ((String(o.tipo || '').toUpperCase() === 'VENDA') !== ehVenda) return sum;
+        const refP = (o.entrada !== null && o.entrada > 0) ? o.entrada : o.precoAtual;
+        const mVal = calcRequiredMargin(o.ativo, refP, o.qtd);
+        return sum + (mVal !== null ? mVal : 0);
+      }, 0);
+      const margemTravada = valorAbertoPorTipo(true) * 0.2;
+      const capitalLivre = realM.saldoFechado - valorAbertoPorTipo(false) - margemTravada;
 
       $('#painelKpis').innerHTML = `
         <div class="card" style="--accent:var(--green)">
           <div class="label">🟢 Abertas — Conta Real</div>
           <div class="value ${valCls(realM.resParcial)}">${fmtBRL(realM.resParcial, true)}</div>
           <div class="sub">${openReal.length} ativa(s) • Valor em ordens: <strong>${fmtBRL(margemRealUsada)}</strong> (${fmtPct(margemRealPct, 1)})</div>
+          <div class="sub" style="border-top:1px solid var(--border);margin-top:6px;padding-top:6px">🔒 Margem travada: <strong style="color:#b45309">${fmtBRL(margemTravada)}</strong></div>
+          <div class="sub">Livre: <strong style="color:${capitalLivre < 0 ? 'var(--red)' : 'var(--green)'}">${fmtBRL(capitalLivre)}</strong></div>
         </div>
         <div class="card" style="--accent:var(--blue)">
           <div class="label">🔵 Abertas — Simulador</div>
