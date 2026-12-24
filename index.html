@@ -6488,9 +6488,33 @@
       $('#' + id).classList.remove('open');
     }
 
+    // Gain 2x1 líquido para uma quantidade dada (manual ou ideal):
+    // primeiro centavo com líquido >= 2x o risco bruto daquela quantidade.
+    function gain2xLiquido(tipo, entrada, stop, qtd, corretagemOrdem) {
+      const ent = toNum(entrada), stp = toNum(stop), q = toNum(qtd);
+      if (ent === null || stp === null || q === null || q <= 0) return null;
+      const dist = Math.abs(ent - stp);
+      if (dist <= 0) return null;
+      const isVenda = String(tipo || '').toUpperCase() === 'VENDA';
+      const risco = dist * q;
+      const corrTotal = corretagemTotalDe(q, Math.max(0, toNum(corretagemOrdem) || 0));
+      for (let cents = 1; cents < 100000; cents++) {
+        const g = Math.round((isVenda ? ent - cents / 100 : ent + cents / 100) * 100) / 100;
+        if (g <= 0) break;
+        const liq = Math.abs(g - ent) * q - (ent + g) * q * TAXA_PONTA - corrTotal;
+        if (liq >= 2 * risco - 1e-9) return g;
+      }
+      return null;
+    }
     function calcGain2xValue() {
       const c = calcNacional($('#fTipo').value, $('#fEntrada').value, $('#fLoss').value, $('#fCorretagem').value);
-      return c && c.gain !== null ? c.gain.toFixed(2) : null;
+      if (!c || c.qtd < 1) return null;
+      // quantidade editada manualmente manda no gain 2x (igual ao internacional:
+      // edição manual não é sobrescrita pelo recálculo)
+      const qManual = qtdManuallyEdited ? toNum($('#fQtd').value) : null;
+      const g = gain2xLiquido($('#fTipo').value, c.entrada, c.stop,
+        qManual !== null && qManual > 0 ? qManual : c.qtd, $('#fCorretagem').value);
+      return g !== null ? g.toFixed(2) : null;
     }
 
         // === ALUGUEL BTC INICIO ===
@@ -6531,16 +6555,27 @@
       let loss = toNum($('#fLoss').value);
       let gain = toNum($('#fGain').value);
       let qtd = toNum($('#fQtd').value);
-      let calc = null;
-      if (isNew) {
+      // Quantidade ideal sempre calculada (quadrinho + "(usar ideal)"),
+      // mas campo editado manualmente NÃO é sobrescrito (igual ao
+      // internacional: isNew && !qtdManuallyEdited). Idem gain/stop inicial.
+      const calc = calcNacional($('#fTipo').value, entrada, loss, $('#fCorretagem').value);
+      const qtdIdeal = (calc && calc.qtd > 0) ? calc.qtd : null;
+      if (isNew && calc && calc.qtd > 0) {
         // Cadastro novo: entrada/stop são os preços finais já ajustados;
         // o painel só calcula qtd + gain (sem jogar R$ 0,01 de novo).
-        calc = calcNacional($('#fTipo').value, entrada, loss, $('#fCorretagem').value);
-        if (calc && calc.qtd > 0) {
-          $('#fGain').value = calc.gain !== null ? calc.gain.toFixed(2) : '';
+        entrada = calc.entrada; loss = calc.stop;
+        if (!qtdManuallyEdited) {
           $('#fQtd').value = calc.qtd;
+          qtd = calc.qtd;
+        }
+        if (!gainManuallyEdited) {
+          const gAuto = gain2xLiquido($('#fTipo').value, entrada, loss,
+            qtd !== null && qtd > 0 ? qtd : calc.qtd, $('#fCorretagem').value);
+          $('#fGain').value = gAuto !== null ? gAuto.toFixed(2) : '';
+          gain = gAuto;
+        }
+        if (!stopIniManuallyEdited) {
           $('#fStopIni').value = calc.stop.toFixed(2);
-          entrada = calc.entrada; loss = calc.stop; gain = calc.gain; qtd = calc.qtd;
         }
       }
       const stopPct = (entrada && loss) ? Math.abs(entrada - loss) / entrada : null;
@@ -6549,8 +6584,8 @@
       const corrTotal = qtd !== null ? corretagemTotalDe(qtd, corrOrdem) : 0;
       const lucro = (entrada !== null && gain !== null && qtd !== null)
         ? Math.abs(gain - entrada) * qtd - (entrada + gain) * qtd * TAXA_PONTA - corrTotal : null;
-      $('#pvQtdIdeal').textContent = qtd !== null ? fmtQtdOrdens(qtd) : '—';
-      $('#pvQtdIdeal').dataset.val = qtd ?? '';
+      $('#pvQtdIdeal').textContent = qtdIdeal !== null ? fmtQtdOrdens(qtdIdeal) : '—';
+      $('#pvQtdIdeal').dataset.val = qtdIdeal ?? '';
       $('#pvStopPct').textContent = fmtPct(stopPct);
       $('#pvRisco').textContent = risco !== null ? fmtBRL(-risco) : '—';
       $('#pvLucro').textContent = lucro !== null ? fmtBRL(lucro, true) : '—';
@@ -6925,11 +6960,18 @@
 
       if (editIdNum === null) {
         // Nacional: entrada/stop gravados como digitados (preços finais já
-        // ajustados); qtd inteira e gain 2x1 líquido automáticos
+        // ajustados); qtd/gain automáticos SÓ se não editados manualmente
+        // (edição manual de Marcos manda, igual ao internacional).
         const cNac = calcNacional(obj.tipo, obj.entrada, obj.loss, obj.corretagem);
         if (cNac && cNac.qtd > 0) {
-          obj.entrada = cNac.entrada; obj.loss = cNac.stop; obj.stopIni = cNac.stop;
-          obj.qtd = cNac.qtd; obj.gain = cNac.gain; obj.spread = 0;
+          obj.entrada = cNac.entrada; obj.loss = cNac.stop;
+          if (!stopIniManuallyEdited || obj.stopIni === null || obj.stopIni === undefined) obj.stopIni = cNac.stop;
+          obj.qtd = (qtdManuallyEdited && obj.qtd !== null && obj.qtd > 0)
+            ? Math.round(obj.qtd) : cNac.qtd;
+          if (!gainManuallyEdited || obj.gain === null || obj.gain === undefined) {
+            obj.gain = gain2xLiquido(obj.tipo, obj.entrada, obj.loss, obj.qtd, obj.corretagem);
+          }
+          obj.spread = 0;
         }
         if (!state.dados[ativo]) {
           state.dados[ativo] = { preco: precoInput !== null ? precoInput : obj.entrada, variacao: 0, atrSemanal: 4.0, quoteTime: Math.floor(Date.now() / 1000) };
