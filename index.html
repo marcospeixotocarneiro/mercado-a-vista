@@ -6494,7 +6494,22 @@
     }
 
         // === ALUGUEL BTC INICIO ===
-    let aluguelBtc = { data: '', dataISO: '', taxas: {} }; // funcional: vazio ate a colagem fase2-4 popular a aba _Aluguel
+    let aluguelBtc = { data: '', dataISO: '', taxas: {} }; // funcional: cache da sessao, populado sob demanda no cadastro de venda
+    const _aluguelPedido = {}; // ticker -> 'buscando'|'sem' (nao repetir chamada na sessao)
+    function buscarAluguelSePreciso(ticker, tipo) {
+      if (String(tipo || '').toUpperCase() !== 'VENDA') return;
+      const tk = String(ticker || '').trim().toUpperCase().replace(/F$/, '');
+      if (!/^[A-Z0-9]{4,8}$/.test(tk) || aluguelBtc.taxas[tk] || _aluguelPedido[tk]) return;
+      _aluguelPedido[tk] = 'buscando';
+      cloudCall('fetchAluguelBtc', { ticker: tk }).then(res => {
+        if (res && res.encontrado && Number(res.taxa) >= 0) {
+          aluguelBtc.taxas[tk] = { taxa: Number(res.taxa), min: res.min, max: res.max };
+          if (res.data) aluguelBtc.data = res.data;
+          delete _aluguelPedido[tk];
+        } else { _aluguelPedido[tk] = 'sem'; }
+        if (typeof updateOpModalPreview === 'function') updateOpModalPreview();
+      }).catch(() => { _aluguelPedido[tk] = 'sem'; });
+    }
     function aluguelInfo(ticker, tipo, entrada, qtd) {
       const ehVenda = String(tipo || '').toUpperCase() === 'VENDA';
       if (!ehVenda) return null;
@@ -6576,6 +6591,7 @@
       }
       const pvAlug = $('#pvAluguel');
       if (pvAlug) {
+        if (typeof buscarAluguelSePreciso === 'function') buscarAluguelSePreciso($('#fAtivo').value, $('#fTipo').value);
         const infoAlug = aluguelInfo($('#fAtivo').value, $('#fTipo').value, entrada, qtd);
         const lblAlug = $('#pvAluguelLabel');
         const diaAlug = $('#pvAluguelDia');
@@ -7631,7 +7647,7 @@
       if (toNum(remote.capitalInicial) > 0) state.capitalInicial = toNum(remote.capitalInicial);
       if (toNum(remote.riscoPadrao) > 0) state.riscoPadrao = toNum(remote.riscoPadrao);
       if (toNum(remote.tetoFinanceiro) > 0) state.tetoFinanceiro = toNum(remote.tetoFinanceiro);
-      if (typeof remote.telegramEnabled === 'boolean') { telegramEnabled = remote.telegramEnabled; updateTelegramUI(false); }\n      if (remote.aluguelBtc && typeof remote.aluguelBtc === 'object' && remote.aluguelBtc.taxas) aluguelBtc = remote.aluguelBtc;
+      if (typeof remote.telegramEnabled === 'boolean') { telegramEnabled = remote.telegramEnabled; updateTelegramUI(false); }
       state.ops = (remote.ops || []).map((o, i) => ({
         id: i + 1,
         entrei: o.entrei || '',
