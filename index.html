@@ -894,7 +894,7 @@
     }
     .op-pv-row-4 { grid-template-columns: repeat(4, 1fr); }
     .op-pv-row-3 {
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(4, 1fr);
       padding-top: 9px;
       border-top: 1px solid var(--border);
     }
@@ -2656,6 +2656,7 @@
             <div><div class="cp-label" style="color:var(--red)">Custos totais (R$)</div><div class="cp-val negative" id="pvSwapDia" style="min-height:22px">—</div></div>
             <div><div class="cp-label">Volatilidade Média <button type="button" id="btnRefreshModalAtr" title="Atualizar volatilidade semanal deste ativo" style="background:none;border:none;color:var(--cyan);cursor:pointer;font-size:11px;padding:0 1px;vertical-align:middle">🔄</button></div><div class="cp-val" id="pvViabilidade" style="display:flex;align-items:center;justify-content:center;gap:6px;min-height:22px">—</div></div>
             <div><div class="cp-label">Valor da Ordem (R$)</div><div class="cp-val" id="pvMargem" style="min-height:22px">—</div></div>
+            <div><div class="cp-label" id="pvAluguelLabel">Aluguel (média B3)</div><div class="cp-val" id="pvAluguel" style="min-height:22px">—</div><div id="pvAluguelDia" style="font-size:11px;color:var(--muted);font-weight:600"></div></div>
           </div>
         </div>
       </div>
@@ -6492,7 +6493,23 @@
       return c && c.gain !== null ? c.gain.toFixed(2) : null;
     }
 
-        function updateOpModalPreview() {
+        // === ALUGUEL BTC INICIO ===
+    let aluguelBtc = { data: '', dataISO: '', taxas: {} }; // funcional: vazio ate a colagem fase2-4 popular a aba _Aluguel
+    function aluguelInfo(ticker, tipo, entrada, qtd) {
+      const ehVenda = String(tipo || '').toUpperCase() === 'VENDA';
+      if (!ehVenda) return null;
+      const tk = String(ticker || '').trim().toUpperCase().replace(/F$/, '');
+      const reg = (aluguelBtc && aluguelBtc.taxas) ? aluguelBtc.taxas[tk] : null;
+      if (!reg || !(Number(reg.taxa) >= 0)) return null;
+      const taxaPct = Number(reg.taxa);
+      const valorPosicao = (Number(entrada) > 0 && Number(qtd) > 0)
+        ? Number(entrada) * Number(qtd) : null;
+      const custoDia = valorPosicao !== null ? valorPosicao * (taxaPct / 100) / 252 : null;
+      return { taxaPct, custoDia, valorPosicao, caro: taxaPct > 5,
+               data: (aluguelBtc && aluguelBtc.data) || '' };
+    }
+    // === ALUGUEL BTC FIM ===
+    function updateOpModalPreview() {
       const isNew = !$('#opEditId').value;
       const tipoU = ($('#fTipo').value || 'Compra').toUpperCase();
       let entrada = toNum($('#fEntrada').value);
@@ -6556,6 +6573,29 @@
         pvMarg.textContent = valorOrdem !== null ? fmtBRL(valorOrdem) : '—';
         pvMarg.className = 'cp-val' + (valorOrdem !== null ? '' : ' muted');
         pvMarg.title = calc && calc.tetoFinanceiro ? 'Quantidade limitada pelo teto por ordem de ' + fmtBRL(ordemTeto()) : '';
+      }
+      const pvAlug = $('#pvAluguel');
+      if (pvAlug) {
+        const infoAlug = aluguelInfo($('#fAtivo').value, $('#fTipo').value, entrada, qtd);
+        const lblAlug = $('#pvAluguelLabel');
+        const diaAlug = $('#pvAluguelDia');
+        if (infoAlug) {
+          if (lblAlug) lblAlug.textContent = '⚠️ Aluguel (média B3' + (infoAlug.data ? ' ' + infoAlug.data : '') + ')';
+          pvAlug.textContent = fmt(infoAlug.taxaPct, 2) + '% a.a.';
+          pvAlug.className = 'cp-val ' + (infoAlug.caro ? 'negative' : 'positive');
+          pvAlug.title = infoAlug.caro
+            ? 'Aluguel caro (acima de 5% a.a.): conferir taxa vigente no Profit (Livro BTC) antes de vender'
+            : 'Aluguel ok (até 5% a.a.): conferir taxa vigente no Profit (Livro BTC) antes de vender';
+          if (diaAlug) diaAlug.textContent = infoAlug.custoDia !== null
+            ? '≈ ' + fmtBRL(infoAlug.custoDia) + '/dia útil nesta posição' : '';
+        } else {
+          if (lblAlug) lblAlug.textContent = 'Aluguel (média B3)';
+          pvAlug.textContent = '—';
+          pvAlug.className = 'cp-val muted';
+          pvAlug.title = tipoU === 'VENDA'
+            ? 'Sem taxa de aluguel deste ativo na tabela B3 carregada' : 'Aluguel só na venda';
+          if (diaAlug) diaAlug.textContent = '';
+        }
       }
       const pvViab = $('#pvViabilidade');
       if (pvViab) {
@@ -7591,7 +7631,7 @@
       if (toNum(remote.capitalInicial) > 0) state.capitalInicial = toNum(remote.capitalInicial);
       if (toNum(remote.riscoPadrao) > 0) state.riscoPadrao = toNum(remote.riscoPadrao);
       if (toNum(remote.tetoFinanceiro) > 0) state.tetoFinanceiro = toNum(remote.tetoFinanceiro);
-      if (typeof remote.telegramEnabled === 'boolean') { telegramEnabled = remote.telegramEnabled; updateTelegramUI(false); }
+      if (typeof remote.telegramEnabled === 'boolean') { telegramEnabled = remote.telegramEnabled; updateTelegramUI(false); }\n      if (remote.aluguelBtc && typeof remote.aluguelBtc === 'object' && remote.aluguelBtc.taxas) aluguelBtc = remote.aluguelBtc;
       state.ops = (remote.ops || []).map((o, i) => ({
         id: i + 1,
         entrei: o.entrei || '',
