@@ -2326,7 +2326,7 @@
                   <button class="pill" data-rdir="COMPRA">Só Compras</button>
                   <button class="pill" data-rdir="VENDA">Só Vendas</button>
                 </div>
-                <button class="pill active" id="btnRadarHideEarnings" title="Ocultar ativos com balanço nos próximos 5 dias">📅 Ocultar Balanço ≤ 5d</button>
+                <button class="pill active" id="btnRadarHideEarnings" title="Excluir do Fique de Olho ativos com balanço/dividendo em menos de 15 dias">📅 Evento &lt; 15d fora</button>
                 <button class="btn sm" title="Expandir ou recolher todos os cards do Fique de Olho" onclick="toggleAllOpCards('radar')">↕️</button>
               </div>
             </div>
@@ -3494,6 +3494,7 @@
       if (force) return true;
       const val = toNum(entry?.atrSemanal);
       if (val === null || val <= 0) return true;
+      if (toNum(entry?.emaDistPct) === null || !(toNum(entry?.volumeMedioDia) > 0)) return true;
 
       const updTs = Number(entry?.atrUpdatedAt || 0);
       if (!updTs || !isFinite(updTs) || updTs <= 0) {
@@ -3807,7 +3808,13 @@
         const res = await cloudCall('fetchWeeklyAtr', { ticker: tk });
         const atr = toNum(res.atrPct);
         if (atr !== null && atr > 0) {
-          state.dados[tk] = { ...(state.dados[tk] || {}), atrSemanal: atr, atrUpdatedAt: Date.now() };
+          // Backend fase2-6: tendência EMA 8/17 semanal + liquidez vêm na
+          // mesma resposta (score novo do Fique de Olho). Backend antigo
+          // não manda os campos: mantém o que já havia na aba Dados.
+          const extra = {};
+          ['emaDistPct', 'ema8InclPct', 'ema17InclPct', 'emaAfastPp', 'volumeMedioDia']
+            .forEach(k => { const n = toNum(res[k]); if (n !== null) extra[k] = n; });
+          state.dados[tk] = { ...(state.dados[tk] || {}), atrSemanal: atr, atrUpdatedAt: Date.now(), ...extra };
           scheduleCloudSave(1500);
           renderAll();
           return atr;
@@ -5411,59 +5418,120 @@
     }
 
     // ---------- 4B. RADAR DE OPORTUNIDADES ----------
+    // === SCORE FIQUE DE OLHO INICIO ===
+    const FIQUE_DE_OLHO_CORTE = 80;
+    function _interpScore(x, anchors) {
+      if (x === null || x === undefined || !isFinite(x)) return 0;
+      if (x <= anchors[0][0]) return anchors[0][1];
+      for (let i = 1; i < anchors.length; i++) {
+        if (x <= anchors[i][0]) {
+          const [x0, y0] = anchors[i - 1];
+          const [x1, y1] = anchors[i];
+          return y0 + ((x - x0) / (x1 - x0)) * (y1 - y0);
+        }
+      }
+      return anchors[anchors.length - 1][1];
+    }
+
     function scoreRadarOp(o) {
       const v = evalAtrViability(o.ativo, o.entrada, o.gain);
-      if (v.ratio === null || v.status !== 'green') return null;
+      if (!v || v.ratio === null || v.status !== 'green') return null;
+      const venda = o.tipoU === 'VENDA';
+      const dados = state.dados[String(o.ativo || '').trim().toUpperCase()] || {};
 
-      // 1. Sobra de Volatilidade (0 a 40 pts — apenas Alvo Viável)
+      // 1. Folga de volatilidade (0-25)
       const volFolga = v.requiredAtrPct > 0 ? (v.atrPct / v.requiredAtrPct) : 0;
-      let ptsVol = 25;
-      if (volFolga >= 1.5) ptsVol = 40;
-      else if (volFolga >= 1.0) ptsVol = 25 + ((volFolga - 1.0) / 0.5) * 15;
+      const ptsFolga = _interpScore(volFolga,
+        [[0.9, 0], [1.0, 8], [1.3, 13], [1.5, 17], [2.0, 22], [2.4, 25]]);
 
-      // 2. Stop Curto (0 a 35 pts)
-      let ptsStop = 0;
-      if (o.stopPct !== null) {
-        if (o.stopPct <= 0.05) ptsStop = 35;
-        else if (o.stopPct <= 0.07) ptsStop = 17 + ((0.07 - o.stopPct) / 0.02) * 18;
-        else if (o.stopPct <= 0.10) ptsStop = ((0.10 - o.stopPct) / 0.03) * 17;
+      // 2. Tendência EMA 8/17 semanal (0-25): distância normalizada (12,
+      // teto 0,60x p/ não premiar esticado) + pontas (9) + afastando (4)
+      const emaDist = toNum(dados.emaDistPct);
+      const ema8Incl = toNum(dados.ema8InclPct);
+      const ema17Incl = toNum(dados.ema17InclPct);
+      const emaAfast = toNum(dados.emaAfastPp);
+      const semTendencia = emaDist === null || ema8Incl === null || ema17Incl === null || emaAfast === null;
+      let ptsTendencia = 0;
+      if (!semTendencia) {
+        const distFav = venda ? -emaDist : emaDist;
+        const norm = v.atrPct > 0 ? distFav / v.atrPct : 0;
+        const ptsDistEma = norm <= 0.05 ? 0 : _interpScore(norm, [[0.05, 0], [0.60, 12]]);
+        const ponta = (incl, max) => {
+          const fav = venda ? -incl : incl;
+          return fav > 0.2 ? max : (fav >= -0.2 ? max / 2 : 0);
+        };
+        const afastFav = venda ? -emaAfast : emaAfast;
+        const ptsAfast = afastFav > 0.3 ? 4 : (afastFav >= -0.3 ? 2 : 0);
+        ptsTendencia = ptsDistEma + ponta(ema8Incl, 5) + ponta(ema17Incl, 4) + ptsAfast;
       }
 
-      // 3. Proximidade da Entrada (0 a 25 pts)
-      let ptsDist = 0;
-      if (o.distEntrada === 'TRIGGER') {
-        ptsDist = 25;
-      } else if (typeof o.distEntrada === 'number') {
-        if (o.distEntrada <= 0.01) ptsDist = 25;
-        else if (o.distEntrada <= 0.03) ptsDist = 13 + ((0.03 - o.distEntrada) / 0.02) * 12;
-        else if (o.distEntrada <= 0.06) ptsDist = 4 + ((0.06 - o.distEntrada) / 0.03) * 9;
-        else ptsDist = Math.max(0, 4 - ((o.distEntrada - 0.06) / 0.04) * 4);
+      // 3. Proximidade da entrada (0-20)
+      let ptsProx = 0;
+      if (o.distEntrada === 'TRIGGER') ptsProx = 20;
+      else if (typeof o.distEntrada === 'number') {
+        ptsProx = _interpScore(o.distEntrada * 100,
+          [[1, 20], [2, 15], [3, 10], [5, 5], [7, 2], [10, 0]]);
       }
 
-      const total = Math.round(ptsVol + ptsStop + ptsDist);
+      // 4. Liquidez/volume médio diário (0-15, escala log; termômetro de spread)
+      const volumeMedio = toNum(dados.volumeMedioDia);
+      const semLiquidez = !(volumeMedio > 0);
+      const ptsLiquidez = semLiquidez ? 0 : _interpScore(Math.log10(volumeMedio),
+        [[6, 0], [Math.log10(5e6), 4], [Math.log10(20e6), 8], [Math.log10(50e6), 11],
+         [Math.log10(100e6), 13], [Math.log10(300e6), 15]]);
+
+      // 5. Stop curto % (0-15)
+      const ptsStop = o.stopPct !== null && o.stopPct !== undefined
+        ? _interpScore(o.stopPct * 100, [[2.5, 15], [5, 10], [7.5, 5], [10, 0]]) : 0;
+
+      const total = Math.round((ptsFolga + ptsTendencia + ptsProx + ptsLiquidez + ptsStop) * 10) / 10;
       const stars = total >= 85 ? 5 : total >= 70 ? 4 : total >= 55 ? 3 : total >= 40 ? 2 : 1;
+
+      // Veto: aluguel vermelho (>5% a.a.) em venda — taxa do cache da
+      // sessão (busca sob demanda; sem taxa conhecida, sem veto).
+      let taxaAluguel = null;
+      if (venda && typeof aluguelBtc !== 'undefined' && aluguelBtc && aluguelBtc.taxas) {
+        const reg = aluguelBtc.taxas[String(o.ativo || '').trim().toUpperCase().replace(/F$/, '')];
+        if (reg && Number(reg.taxa) >= 0) taxaAluguel = Number(reg.taxa);
+      }
       return {
-        total,
-        stars,
-        ptsVol: Math.round(ptsVol),
-        ptsStop: Math.round(ptsStop),
-        ptsProx: Math.round(ptsDist),
-        volFolga,
-        atrPct: v.atrPct,
-        requiredAtrPct: v.requiredAtrPct,
-        viabStatus: v.status
+        total, stars,
+        ptsFolga: Math.round(ptsFolga * 10) / 10,
+        ptsTendencia: Math.round(ptsTendencia * 10) / 10,
+        ptsProx: Math.round(ptsProx * 10) / 10,
+        ptsLiquidez: Math.round(ptsLiquidez * 10) / 10,
+        ptsStop: Math.round(ptsStop * 10) / 10,
+        volFolga, atrPct: v.atrPct, requiredAtrPct: v.requiredAtrPct,
+        viabStatus: v.status, semTendencia, semLiquidez,
+        taxaAluguel, vetoAluguel: taxaAluguel !== null && taxaAluguel > 5
       };
+    }
+
+    // Evento no caminho: balanço (agenda de balanços) ou evento do ativo
+    // na agenda em menos de 15 dias veta o Fique de Olho. Sem dado, sem veto.
+    function eventoPertoFiqueDeOlho(ativo) {
+      const earn = getUpcomingEarningsForTicker(ativo);
+      if (earn && earn.daysLeft < 15) return true;
+      const tk = String(ativo || '').trim().toUpperCase();
+      const hoje = todayISO();
+      const eventos = (typeof agendaCache !== 'undefined' && Array.isArray(agendaCache.events))
+        ? agendaCache.events : [];
+      return eventos.some(e => e && e.data && e.data >= hoje
+        && String(e.ticker || '').trim().toUpperCase() === tk
+        && daysBetween(hoje, e.data) < 15);
     }
 
     function isFiqueDeOlhoOp(o) {
       if (!o || !o.isPending || o.isGap || o.isDescartada) return false;
-      const earn = getUpcomingEarningsForTicker(o.ativo);
-      if (radarHideEarnings && earn && earn.daysLeft <= 5) return false;
+      if (radarHideEarnings && eventoPertoFiqueDeOlho(o.ativo)) return false;
       const sc = scoreRadarOp(o);
-      return Boolean(sc && sc.stars >= 4);
+      return Boolean(sc && sc.total >= FIQUE_DE_OLHO_CORTE && !sc.vetoAluguel);
     }
 
-    function hasFiqueDeOlhoOrigin(op) {
+    // === SCORE FIQUE DE OLHO FIM ===
+
+
+        function hasFiqueDeOlhoOrigin(op) {
       return /\[DE_OLHO\]/i.test(String(op && op.obs ? op.obs : ''));
     }
 
@@ -5475,10 +5543,8 @@
 
     function getFiqueDeOlhoBadgeHTML(o) {
       if (!o || !o.isPending || o.isGap || o.isDescartada) return '';
-      const earn = getUpcomingEarningsForTicker(o.ativo);
-      if (radarHideEarnings && earn && earn.daysLeft <= 5) return '';
+      if (!isFiqueDeOlhoOp(o)) return '';
       const sc = scoreRadarOp(o);
-      if (!sc || sc.stars < 4) return '';
       const tip = `Em Fique de Olho (${sc.stars}★ • ${sc.total} pts)`;
       return `<span title="${tip}" style="margin-left:4px;font-size:13px;line-height:1;cursor:help">👀</span>`;
     }
@@ -5489,19 +5555,19 @@
     }
 
     function computeRadar(pendingOps) {
-      let exclGap = 0, exclRed = 0, exclYellow = 0, exclNoAtr = 0, exclEarn = 0, exclScore = 0;
+      let exclGap = 0, exclRed = 0, exclYellow = 0, exclNoAtr = 0, exclEarn = 0, exclScore = 0, exclAluguel = 0;
       const qualified = [];
 
       pendingOps.forEach(o => {
         if (o.isGap || o.isDescartada) { exclGap++; return; }
-        const earn = getUpcomingEarningsForTicker(o.ativo);
-        if (radarHideEarnings && earn && earn.daysLeft <= 5) { exclEarn++; return; }
+        if (radarHideEarnings && eventoPertoFiqueDeOlho(o.ativo)) { exclEarn++; return; }
         const v = evalAtrViability(o.ativo, o.entrada, o.gain);
         if (v.ratio === null) { exclNoAtr++; return; }
         if (v.status === 'red') { exclRed++; return; }
         if (v.status !== 'green') { exclYellow++; return; }
         const sc = scoreRadarOp(o);
-        if (!sc || sc.stars < 4) { exclScore++; return; }
+        if (sc && sc.vetoAluguel) { exclAluguel++; return; }
+        if (!sc || sc.total < FIQUE_DE_OLHO_CORTE) { exclScore++; return; }
         qualified.push({ ...o, _radar: sc });
       });
 
@@ -5514,24 +5580,26 @@
       });
 
       qualified.forEach((o, i) => { o._radarRank = i + 1; });
-      return { qualified, exclGap, exclRed, exclYellow, exclNoAtr, exclEarn, exclScore };
+      return { qualified, exclGap, exclRed, exclYellow, exclNoAtr, exclEarn, exclScore, exclAluguel };
     }
 
-    function renderRadar(pendingOps) {
-      const { qualified, exclGap, exclRed, exclYellow, exclNoAtr, exclEarn, exclScore } = computeRadar(pendingOps);
+
+
+        function renderRadar(pendingOps) {
+      const { qualified, exclGap, exclRed, exclYellow, exclNoAtr, exclEarn, exclScore, exclAluguel } = computeRadar(pendingOps);
 
       const pillRadar = $('#pillRadar');
       if (pillRadar) pillRadar.textContent = qualified.length;
 
       const top5Stars = qualified.filter(o => o._radar.stars === 5).length;
       const proxRadar = qualified.filter(o => o.distEntrada === 'TRIGGER' || (typeof o.distEntrada === 'number' && o.distEntrada <= 0.015)).length;
-      const totalExcl = exclGap + exclRed + exclYellow + exclEarn + exclNoAtr + exclScore;
+      const totalExcl = exclGap + exclRed + exclYellow + exclEarn + exclNoAtr + exclScore + exclAluguel;
 
       const kpiEl = $('#radarKpis');
       if (kpiEl) {
         kpiEl.innerHTML = `
           <div class="card" style="--accent:var(--cyan)">
-            <div class="label">🎯 Top Oportunidades (4★ e 5★)</div>
+            <div class="label">🎯 Top Oportunidades (nota ≥ 80)</div>
             <div class="value">${qualified.length}</div>
             <div class="sub">de ${pendingOps.length} ordem(ns) pendente(s)</div>
           </div>
@@ -5548,7 +5616,7 @@
           <div class="card" style="--accent:var(--red)">
             <div class="label">🚫 Filtradas de Fora</div>
             <div class="value muted">${totalExcl}</div>
-            <div class="sub" style="display:flex;flex-wrap:wrap;align-items:center;gap:4px"><span>Gap: ${exclGap}</span><span>•</span><span style="display:inline-flex;align-items:center;gap:3px" title="Alvo Esticado (volatilidade insuficiente)">${getBatterySVG('red', false)} ${exclRed}</span>${exclYellow ? `<span>•</span><span style="display:inline-flex;align-items:center;gap:3px" title="Alvo no Limite (margem de 10%)">${getBatterySVG('orange', false)} ${exclYellow}</span>` : ''}${exclScore ? `<span>• &lt;4★: ${exclScore}</span>` : ''}${exclEarn ? `<span>• Bal.: ${exclEarn}</span>` : ''}${exclNoAtr ? `<span>• S/Vol: ${exclNoAtr}</span>` : ''}</div>
+            <div class="sub" style="display:flex;flex-wrap:wrap;align-items:center;gap:4px"><span>Gap: ${exclGap}</span><span>•</span><span style="display:inline-flex;align-items:center;gap:3px" title="Alvo Esticado (volatilidade insuficiente)">${getBatterySVG('red', false)} ${exclRed}</span>${exclYellow ? `<span>•</span><span style="display:inline-flex;align-items:center;gap:3px" title="Alvo no Limite (margem de 10%)">${getBatterySVG('orange', false)} ${exclYellow}</span>` : ''}${exclScore ? `<span>• &lt;80: ${exclScore}</span>` : ''}${exclAluguel ? `<span>• Alug. 🔴: ${exclAluguel}</span>` : ''}${exclEarn ? `<span>• Evento &lt;15d: ${exclEarn}</span>` : ''}${exclNoAtr ? `<span>• S/Vol: ${exclNoAtr}</span>` : ''}</div>
           </div>
         `;
       }
@@ -5559,7 +5627,7 @@
       if (!box) return;
 
       if (!list.length) {
-        box.innerHTML = '<div class="op-empty-card">Nenhuma oportunidade 4★ ou 5★ em Fique de Olho com os filtros atuais.</div>';
+        box.innerHTML = '<div class="op-empty-card">Nenhuma oportunidade com nota ≥ 80 em Fique de Olho com os filtros atuais.</div>';
         return;
       }
 
@@ -5602,16 +5670,24 @@
           <div class="op-card-body">
             <div class="score-bars-grid">
               <div class="score-bar-item">
-                <div class="score-bar-head"><span>Sobra de volatilidade</span><span class="score-bar-val">${sc.ptsVol}/40</span></div>
-                <div class="score-bar-track"><div class="score-bar-fill vol" style="width:${Math.min(100, (sc.ptsVol / 40) * 100).toFixed(1)}%"></div></div>
+                <div class="score-bar-head"><span>Folga de volatilidade</span><span class="score-bar-val">${sc.ptsFolga}/25</span></div>
+                <div class="score-bar-track"><div class="score-bar-fill vol" style="width:${Math.min(100, (sc.ptsFolga / 25) * 100).toFixed(1)}%"></div></div>
               </div>
               <div class="score-bar-item">
-                <div class="score-bar-head"><span>Stop curto</span><span class="score-bar-val">${sc.ptsStop}/35</span></div>
-                <div class="score-bar-track"><div class="score-bar-fill stop" style="width:${Math.min(100, (sc.ptsStop / 35) * 100).toFixed(1)}%"></div></div>
+                <div class="score-bar-head"><span>Tendência médias 8/17 sem.</span><span class="score-bar-val">${sc.ptsTendencia}/25</span></div>
+                <div class="score-bar-track"><div class="score-bar-fill vol" style="width:${Math.min(100, (sc.ptsTendencia / 25) * 100).toFixed(1)}%"></div></div>
               </div>
               <div class="score-bar-item">
-                <div class="score-bar-head"><span>Proximidade</span><span class="score-bar-val">${sc.ptsProx}/25</span></div>
-                <div class="score-bar-track"><div class="score-bar-fill prox" style="width:${Math.min(100, (sc.ptsProx / 25) * 100).toFixed(1)}%"></div></div>
+                <div class="score-bar-head"><span>Proximidade</span><span class="score-bar-val">${sc.ptsProx}/20</span></div>
+                <div class="score-bar-track"><div class="score-bar-fill prox" style="width:${Math.min(100, (sc.ptsProx / 20) * 100).toFixed(1)}%"></div></div>
+              </div>
+              <div class="score-bar-item">
+                <div class="score-bar-head"><span>Liquidez/volume</span><span class="score-bar-val">${sc.ptsLiquidez}/15</span></div>
+                <div class="score-bar-track"><div class="score-bar-fill prox" style="width:${Math.min(100, (sc.ptsLiquidez / 15) * 100).toFixed(1)}%"></div></div>
+              </div>
+              <div class="score-bar-item">
+                <div class="score-bar-head"><span>Stop curto</span><span class="score-bar-val">${sc.ptsStop}/15</span></div>
+                <div class="score-bar-track"><div class="score-bar-fill stop" style="width:${Math.min(100, (sc.ptsStop / 15) * 100).toFixed(1)}%"></div></div>
               </div>
             </div>
 
@@ -6532,7 +6608,23 @@
           delete _aluguelPedido[tk];
         } else { _aluguelPedido[tk] = 'sem'; }
         if (typeof updateOpModalPreview === 'function') updateOpModalPreview();
+        if (typeof renderAll === 'function') renderAll();
       }).catch(() => { _aluguelPedido[tk] = 'sem'; });
+    }
+    function buscarAluguelAguardando() {
+      // Veto do Fique de Olho: taxa so das vendas em Aguardando Entrada,
+      // uma chamada por ticker na sessao (nada de tabela na abertura).
+      try {
+        const vistos = {};
+        (state.ops || []).forEach(op => {
+          if (!op || op.dataEntrada || op.dataSaida || !op.ativo) return;
+          if (String(op.tipo || '').toUpperCase() !== 'VENDA') return;
+          const tk = String(op.ativo).trim().toUpperCase();
+          if (vistos[tk]) return;
+          vistos[tk] = true;
+          buscarAluguelSePreciso(tk, 'VENDA');
+        });
+      } catch (e) {}
     }
     function aluguelInfo(ticker, tipo, entrada, qtd) {
       const ehVenda = String(tipo || '').toUpperCase() === 'VENDA';
@@ -7328,8 +7420,8 @@
       const dadosAOA = [
         ['DADOS DOS ATIVOS (PREÇOS ATUAIS)'],
         [],
-        ['Ativo', 'Preço Atual (R$)', 'Variação (%)', 'Volatilidade Sem. (%)', 'Atualiz. Volat.', 'Logo URL', 'Nome', 'Abertura (R$)', 'Máxima do Dia (R$)', 'Mínima do Dia (R$)', 'Fech. Anterior (R$)', 'Atualizado Em', 'Fonte'],
-        ['Asset', 'Último', 'Variação', 'Volatilidade Sem. %', 'Data Atualização', 'Logo', 'Nome', 'Abertura', 'Máxima', 'Mínima', 'Fech. Anterior', 'Atualizado Em', 'Fonte']
+        ['Ativo', 'Preço Atual (R$)', 'Variação (%)', 'Volatilidade Sem. (%)', 'Atualiz. Volat.', 'Logo URL', 'Nome', 'Abertura (R$)', 'Máxima do Dia (R$)', 'Mínima do Dia (R$)', 'Fech. Anterior (R$)', 'Atualizado Em', 'Fonte', 'EMA Dist. 8-17 (%)', 'Incl. EMA8 4sem (%)', 'Incl. EMA17 4sem (%)', 'EMA Afast. 4sem (p.p.)', 'Volume Médio Dia (R$)'],
+        ['Asset', 'Último', 'Variação', 'Volatilidade Sem. %', 'Data Atualização', 'Logo', 'Nome', 'Abertura', 'Máxima', 'Mínima', 'Fech. Anterior', 'Atualizado Em', 'Fonte', 'EMA Dist. %', 'Incl. EMA8 %', 'Incl. EMA17 %', 'EMA Afast. p.p.', 'Volume Médio Dia']
       ];
       Object.keys(state.dados).sort().forEach(k => {
         const d = state.dados[k] || {};
@@ -7338,7 +7430,8 @@
         dadosAOA.push([k, d.preco ?? null, d.variacao ?? 0, d.atrSemanal ?? null, dtStr,
           ehIndiceNaoOperavel(k) ? null : (d.logo || null), d.nome || null,
           d.abertura ?? null, d.maximaDia ?? null, d.minimaDia ?? null, d.fechAnterior ?? null,
-          null, d.fonte || null]);
+          null, d.fonte || null, d.emaDistPct ?? null, d.ema8InclPct ?? null,
+          d.ema17InclPct ?? null, d.emaAfastPp ?? null, d.volumeMedioDia ?? null]);
       });
       return [
         { nome: 'Painel', aoa: painelAOA },
@@ -7433,7 +7526,12 @@
                 nome: r[6] ? String(r[6]) : '',
                 abertura: toNum(r[7]), maximaDia: toNum(r[8]),
                 minimaDia: toNum(r[9]), fechAnterior: toNum(r[10]),
-                fonte: r[12] ? String(r[12]) : ''
+                fonte: r[12] ? String(r[12]) : '',
+                emaDistPct: ehIdx ? null : toNum(r[13]),
+                ema8InclPct: ehIdx ? null : toNum(r[14]),
+                ema17InclPct: ehIdx ? null : toNum(r[15]),
+                emaAfastPp: ehIdx ? null : toNum(r[16]),
+                volumeMedioDia: ehIdx ? null : toNum(r[17])
               };
             }
           }
@@ -7723,7 +7821,12 @@
           logo: ehIdx ? '' : (d.logo || ''), nome: d.nome || '',
           abertura: toNum(d.abertura), maximaDia: toNum(d.maximaDia),
           minimaDia: toNum(d.minimaDia), fechAnterior: toNum(d.fechAnterior),
-          quoteTime: null, fonte: d.fonte || ''
+          quoteTime: null, fonte: d.fonte || '',
+          emaDistPct: ehIdx ? null : toNum(d.emaDistPct),
+          ema8InclPct: ehIdx ? null : toNum(d.ema8InclPct),
+          ema17InclPct: ehIdx ? null : toNum(d.ema17InclPct),
+          emaAfastPp: ehIdx ? null : toNum(d.emaAfastPp),
+          volumeMedioDia: ehIdx ? null : toNum(d.volumeMedioDia)
         };
       });
       Object.entries(remote.indices || {}).forEach(([cod, d]) => {
@@ -7809,7 +7912,12 @@
           logo: ehIdx ? '' : (d.logo || ''), nome: d.nome || '',
           abertura: toNum(d.abertura), maximaDia: toNum(d.maximaDia),
           minimaDia: toNum(d.minimaDia), fechAnterior: toNum(d.fechAnterior),
-          updatedAt: new Date().toISOString(), fonte: d.fonte || ''
+          updatedAt: new Date().toISOString(), fonte: d.fonte || '',
+          emaDistPct: ehIdx ? null : toNum(d.emaDistPct),
+          ema8InclPct: ehIdx ? null : toNum(d.ema8InclPct),
+          ema17InclPct: ehIdx ? null : toNum(d.ema17InclPct),
+          emaAfastPp: ehIdx ? null : toNum(d.emaAfastPp),
+          volumeMedioDia: ehIdx ? null : toNum(d.volumeMedioDia)
         };
       });
       return {
@@ -8251,6 +8359,7 @@
       toast('Mercado à Vista conectado. Cotações Yahoo com ~15 min de atraso.', 'ok', { flag: 'BR' });
       ligarAutoSync(false);
       maybeAutoFetchPendingVol();
+      buscarAluguelAguardando();
       if (!agendaAutoFetchedOnce) {
         agendaAutoFetchedOnce = true;
         fetchAgendaEBalancos(true);
@@ -8329,6 +8438,7 @@
       if (window.innerWidth <= 768) window.scrollTo({ top: 0, behavior: 'smooth' });
       if (currentView === 'aguardando' || currentView === 'painel' || currentView === 'radar') {
         maybeAutoFetchPendingVol();
+        if (typeof buscarAluguelAguardando === 'function') buscarAluguelAguardando();
       }
     }
 
@@ -9208,10 +9318,8 @@
             });
           }
         } else if (o.isPending && !o.isGap && !o.isDescartada && o.distEntrada === 'TRIGGER' && !openAtivos.has(o.ativo)) {
-          const earn = getUpcomingEarningsForTicker(o.ativo);
-          const blockedEarn = Boolean(radarHideEarnings && earn && earn.daysLeft <= 5);
-          const radarSc = blockedEarn ? null : scoreRadarOp(o);
-          const isFiqueDeOlho = Boolean(radarSc && radarSc.stars >= 4);
+          const radarSc = scoreRadarOp(o);
+          const isFiqueDeOlho = isFiqueDeOlhoOp(o);
           const extRef = o.tipoU === 'COMPRA' ? o.maximaDia : o.minimaDia;
           const extLbl = o.tipoU === 'COMPRA' ? 'Máx. dia' : 'Mín. dia';
           const detailStr = (o.triggerHitIntraday && extRef !== null)
