@@ -5487,7 +5487,14 @@
         [[6, 0], [Math.log10(5e6), 5.33], [Math.log10(20e6), 10.67], [Math.log10(50e6), 14.67],
          [Math.log10(100e6), 17.33], [Math.log10(300e6), 20]]);
 
-      const total = Math.round((ptsFolga + ptsTendencia + ptsProx + ptsLiquidez) * 10) / 10;
+      // Penalidade Diário contra (decisão de Marcos 25/12/2026): −8 na
+      // nota quando as médias 8/17 diárias estão contra a operação.
+      // Entra na nota exibida e no corte ≥75; selo segue em todas as
+      // Aguardando. Sem dado diário, sem penalidade.
+      const diarioContra = typeof diarioContraOp === 'function' && diarioContraOp(o);
+      const penalidadeDiarioContra = diarioContra ? 8 : 0;
+      const total = Math.max(0, Math.round(
+        (ptsFolga + ptsTendencia + ptsProx + ptsLiquidez - penalidadeDiarioContra) * 10) / 10);
 
       // Trava de distância (porteiro): mais de 1x a volatilidade semanal
       // longe da entrada fica fora do Fique de Olho.
@@ -5512,6 +5519,7 @@
         volFolga, atrPct: v.atrPct, requiredAtrPct: v.requiredAtrPct,
         viabStatus: v.status, semTendencia, semLiquidez,
         taxaAluguel, vetoAluguel: taxaAluguel !== null && taxaAluguel > 5,
+        diarioContra, penalidadeDiarioContra,
         distVol, travaDistancia
       };
     }
@@ -5571,7 +5579,7 @@
     }
     function diarioContraExplicacaoHTML(o) {
       if (!diarioContraOp(o)) return '';
-      return `<div style="display:flex;align-items:center;gap:6px;margin:8px 0 2px;font-size:12px;color:var(--muted)">${getDiarioContraBadgeHTML(o)}<span><strong>Diário contra</strong> — médias 8/17 diárias contra a operação (fechamento anterior). Termômetro, não veto: nota e Fique de Olho inalterados.</span></div>`;
+      return `<div style="display:flex;align-items:center;gap:6px;margin:8px 0 2px;font-size:12px;color:var(--muted)">${getDiarioContraBadgeHTML(o)}<span><strong>Diário contra −8</strong> — médias 8/17 diárias contra a operação (fechamento anterior); penalidade de 8 pontos na nota do Fique de Olho.</span></div>`;
     }
     // === DIARIO CONTRA FIM ===
 
