@@ -5419,7 +5419,7 @@
 
     // ---------- 4B. RADAR DE OPORTUNIDADES ----------
     // === SCORE FIQUE DE OLHO INICIO ===
-    const FIQUE_DE_OLHO_CORTE = 80;
+    const FIQUE_DE_OLHO_CORTE = 75;
     function _interpScore(x, anchors) {
       if (x === null || x === undefined || !isFinite(x)) return 0;
       if (x <= anchors[0][0]) return anchors[0][1];
@@ -5439,13 +5439,13 @@
       const venda = o.tipoU === 'VENDA';
       const dados = state.dados[String(o.ativo || '').trim().toUpperCase()] || {};
 
-      // 1. Folga de volatilidade (0-25)
+      // 1. Folga de volatilidade (0-30)
       const volFolga = v.requiredAtrPct > 0 ? (v.atrPct / v.requiredAtrPct) : 0;
       const ptsFolga = _interpScore(volFolga,
-        [[0.9, 0], [1.0, 8], [1.3, 13], [1.5, 17], [2.0, 22], [2.4, 25]]);
+        [[0.9, 0], [1.0, 9.6], [1.3, 15.6], [1.5, 20.4], [2.0, 26.4], [2.4, 30]]);
 
-      // 2. Tendência EMA 8/17 semanal (0-25): distância normalizada (12,
-      // teto 0,60x p/ não premiar esticado) + pontas (9) + afastando (4)
+      // 2. Tendência EMA 8/17 semanal (0-35): distância normalizada (16,8,
+      // teto 0,60x p/ não premiar esticado) + pontas (12,6) + afastando (5,6)
       const emaDist = toNum(dados.emaDistPct);
       const ema8Incl = toNum(dados.ema8InclPct);
       const ema17Incl = toNum(dados.ema17InclPct);
@@ -5455,36 +5455,38 @@
       if (!semTendencia) {
         const distFav = venda ? -emaDist : emaDist;
         const norm = v.atrPct > 0 ? distFav / v.atrPct : 0;
-        const ptsDistEma = norm <= 0.05 ? 0 : _interpScore(norm, [[0.05, 0], [0.60, 12]]);
+        const ptsDistEma = norm <= 0.05 ? 0 : _interpScore(norm, [[0.05, 0], [0.60, 16.8]]);
         const ponta = (incl, max) => {
           const fav = venda ? -incl : incl;
           return fav > 0.2 ? max : (fav >= -0.2 ? max / 2 : 0);
         };
         const afastFav = venda ? -emaAfast : emaAfast;
-        const ptsAfast = afastFav > 0.3 ? 4 : (afastFav >= -0.3 ? 2 : 0);
-        ptsTendencia = ptsDistEma + ponta(ema8Incl, 5) + ponta(ema17Incl, 4) + ptsAfast;
+        const ptsAfast = afastFav > 0.3 ? 5.6 : (afastFav >= -0.3 ? 2.8 : 0);
+        ptsTendencia = ptsDistEma + ponta(ema8Incl, 7) + ponta(ema17Incl, 5.6) + ptsAfast;
       }
 
-      // 3. Proximidade da entrada (0-20)
+      // 3. Proximidade da entrada (0-15; tempo/porteiro, não qualidade)
       let ptsProx = 0;
-      if (o.distEntrada === 'TRIGGER') ptsProx = 20;
+      if (o.distEntrada === 'TRIGGER') ptsProx = 15;
       else if (typeof o.distEntrada === 'number') {
         ptsProx = _interpScore(o.distEntrada * 100,
-          [[1, 20], [2, 15], [3, 10], [5, 5], [7, 2], [10, 0]]);
+          [[1, 15], [2, 11.25], [3, 7.5], [5, 3.75], [7, 1.5], [10, 0]]);
       }
 
-      // 4. Liquidez/volume médio diário (0-15, escala log; termômetro de spread)
+      // 4. Liquidez/volume médio diário (0-20, escala log; termômetro de spread)
       const volumeMedio = toNum(dados.volumeMedioDia);
       const semLiquidez = !(volumeMedio > 0);
       const ptsLiquidez = semLiquidez ? 0 : _interpScore(Math.log10(volumeMedio),
-        [[6, 0], [Math.log10(5e6), 4], [Math.log10(20e6), 8], [Math.log10(50e6), 11],
-         [Math.log10(100e6), 13], [Math.log10(300e6), 15]]);
+        [[6, 0], [Math.log10(5e6), 5.33], [Math.log10(20e6), 10.67], [Math.log10(50e6), 14.67],
+         [Math.log10(100e6), 17.33], [Math.log10(300e6), 20]]);
 
-      // 5. Stop curto % (0-15)
-      const ptsStop = o.stopPct !== null && o.stopPct !== undefined
-        ? _interpScore(o.stopPct * 100, [[2.5, 15], [5, 10], [7.5, 5], [10, 0]]) : 0;
+      const total = Math.round((ptsFolga + ptsTendencia + ptsProx + ptsLiquidez) * 10) / 10;
 
-      const total = Math.round((ptsFolga + ptsTendencia + ptsProx + ptsLiquidez + ptsStop) * 10) / 10;
+      // Trava de distância (porteiro): mais de 1x a volatilidade semanal
+      // longe da entrada fica fora do Fique de Olho.
+      const distVol = (typeof o.distEntrada === 'number' && v.atrPct > 0)
+        ? (o.distEntrada * 100) / v.atrPct : 0;
+      const travaDistancia = distVol > 1;
       const stars = total >= 85 ? 5 : total >= 70 ? 4 : total >= 55 ? 3 : total >= 40 ? 2 : 1;
 
       // Veto: aluguel vermelho (>5% a.a.) em venda — taxa do cache da
@@ -5500,10 +5502,10 @@
         ptsTendencia: Math.round(ptsTendencia * 10) / 10,
         ptsProx: Math.round(ptsProx * 10) / 10,
         ptsLiquidez: Math.round(ptsLiquidez * 10) / 10,
-        ptsStop: Math.round(ptsStop * 10) / 10,
         volFolga, atrPct: v.atrPct, requiredAtrPct: v.requiredAtrPct,
         viabStatus: v.status, semTendencia, semLiquidez,
-        taxaAluguel, vetoAluguel: taxaAluguel !== null && taxaAluguel > 5
+        taxaAluguel, vetoAluguel: taxaAluguel !== null && taxaAluguel > 5,
+        distVol, travaDistancia
       };
     }
 
@@ -5525,7 +5527,7 @@
       if (!o || !o.isPending || o.isGap || o.isDescartada) return false;
       if (radarHideEarnings && eventoPertoFiqueDeOlho(o.ativo)) return false;
       const sc = scoreRadarOp(o);
-      return Boolean(sc && sc.total >= FIQUE_DE_OLHO_CORTE && !sc.vetoAluguel);
+      return Boolean(sc && sc.total >= FIQUE_DE_OLHO_CORTE && !sc.vetoAluguel && !sc.travaDistancia);
     }
 
     // === SCORE FIQUE DE OLHO FIM ===
@@ -5555,7 +5557,7 @@
     }
 
     function computeRadar(pendingOps) {
-      let exclGap = 0, exclRed = 0, exclYellow = 0, exclNoAtr = 0, exclEarn = 0, exclScore = 0, exclAluguel = 0;
+      let exclGap = 0, exclRed = 0, exclYellow = 0, exclNoAtr = 0, exclEarn = 0, exclScore = 0, exclAluguel = 0, exclTrava = 0;
       const qualified = [];
 
       pendingOps.forEach(o => {
@@ -5567,6 +5569,7 @@
         if (v.status !== 'green') { exclYellow++; return; }
         const sc = scoreRadarOp(o);
         if (sc && sc.vetoAluguel) { exclAluguel++; return; }
+        if (sc && sc.travaDistancia) { exclTrava++; return; }
         if (!sc || sc.total < FIQUE_DE_OLHO_CORTE) { exclScore++; return; }
         qualified.push({ ...o, _radar: sc });
       });
@@ -5580,26 +5583,26 @@
       });
 
       qualified.forEach((o, i) => { o._radarRank = i + 1; });
-      return { qualified, exclGap, exclRed, exclYellow, exclNoAtr, exclEarn, exclScore, exclAluguel };
+      return { qualified, exclGap, exclRed, exclYellow, exclNoAtr, exclEarn, exclScore, exclAluguel, exclTrava };
     }
 
 
 
         function renderRadar(pendingOps) {
-      const { qualified, exclGap, exclRed, exclYellow, exclNoAtr, exclEarn, exclScore, exclAluguel } = computeRadar(pendingOps);
+      const { qualified, exclGap, exclRed, exclYellow, exclNoAtr, exclEarn, exclScore, exclAluguel, exclTrava } = computeRadar(pendingOps);
 
       const pillRadar = $('#pillRadar');
       if (pillRadar) pillRadar.textContent = qualified.length;
 
       const top5Stars = qualified.filter(o => o._radar.stars === 5).length;
       const proxRadar = qualified.filter(o => o.distEntrada === 'TRIGGER' || (typeof o.distEntrada === 'number' && o.distEntrada <= 0.015)).length;
-      const totalExcl = exclGap + exclRed + exclYellow + exclEarn + exclNoAtr + exclScore + exclAluguel;
+      const totalExcl = exclGap + exclRed + exclYellow + exclEarn + exclNoAtr + exclScore + exclAluguel + exclTrava;
 
       const kpiEl = $('#radarKpis');
       if (kpiEl) {
         kpiEl.innerHTML = `
           <div class="card" style="--accent:var(--cyan)">
-            <div class="label">🎯 Top Oportunidades (nota ≥ 80)</div>
+            <div class="label">🎯 Top Oportunidades (nota ≥ 75)</div>
             <div class="value">${qualified.length}</div>
             <div class="sub">de ${pendingOps.length} ordem(ns) pendente(s)</div>
           </div>
@@ -5616,7 +5619,7 @@
           <div class="card" style="--accent:var(--red)">
             <div class="label">🚫 Filtradas de Fora</div>
             <div class="value muted">${totalExcl}</div>
-            <div class="sub" style="display:flex;flex-wrap:wrap;align-items:center;gap:4px"><span>Gap: ${exclGap}</span><span>•</span><span style="display:inline-flex;align-items:center;gap:3px" title="Alvo Esticado (volatilidade insuficiente)">${getBatterySVG('red', false)} ${exclRed}</span>${exclYellow ? `<span>•</span><span style="display:inline-flex;align-items:center;gap:3px" title="Alvo no Limite (margem de 10%)">${getBatterySVG('orange', false)} ${exclYellow}</span>` : ''}${exclScore ? `<span>• &lt;80: ${exclScore}</span>` : ''}${exclAluguel ? `<span>• Alug. 🔴: ${exclAluguel}</span>` : ''}${exclEarn ? `<span>• Evento &lt;15d: ${exclEarn}</span>` : ''}${exclNoAtr ? `<span>• S/Vol: ${exclNoAtr}</span>` : ''}</div>
+            <div class="sub" style="display:flex;flex-wrap:wrap;align-items:center;gap:4px"><span>Gap: ${exclGap}</span><span>•</span><span style="display:inline-flex;align-items:center;gap:3px" title="Alvo Esticado (volatilidade insuficiente)">${getBatterySVG('red', false)} ${exclRed}</span>${exclYellow ? `<span>•</span><span style="display:inline-flex;align-items:center;gap:3px" title="Alvo no Limite (margem de 10%)">${getBatterySVG('orange', false)} ${exclYellow}</span>` : ''}${exclScore ? `<span>• &lt;75: ${exclScore}</span>` : ''}${exclTrava ? `<span>• Longe &gt;1×vol: ${exclTrava}</span>` : ''}${exclAluguel ? `<span>• Alug. 🔴: ${exclAluguel}</span>` : ''}${exclEarn ? `<span>• Evento &lt;15d: ${exclEarn}</span>` : ''}${exclNoAtr ? `<span>• S/Vol: ${exclNoAtr}</span>` : ''}</div>
           </div>
         `;
       }
@@ -5627,7 +5630,7 @@
       if (!box) return;
 
       if (!list.length) {
-        box.innerHTML = '<div class="op-empty-card">Nenhuma oportunidade com nota ≥ 80 em Fique de Olho com os filtros atuais.</div>';
+        box.innerHTML = '<div class="op-empty-card">Nenhuma oportunidade com nota ≥ 75 em Fique de Olho com os filtros atuais.</div>';
         return;
       }
 
@@ -5670,25 +5673,22 @@
           <div class="op-card-body">
             <div class="score-bars-grid">
               <div class="score-bar-item">
-                <div class="score-bar-head"><span>Folga de volatilidade</span><span class="score-bar-val">${sc.ptsFolga}/25</span></div>
-                <div class="score-bar-track"><div class="score-bar-fill vol" style="width:${Math.min(100, (sc.ptsFolga / 25) * 100).toFixed(1)}%"></div></div>
+                <div class="score-bar-head"><span>Folga de volatilidade</span><span class="score-bar-val">${sc.ptsFolga}/30</span></div>
+                <div class="score-bar-track"><div class="score-bar-fill vol" style="width:${Math.min(100, (sc.ptsFolga / 30) * 100).toFixed(1)}%"></div></div>
               </div>
               <div class="score-bar-item">
-                <div class="score-bar-head"><span>Tendência médias 8/17 sem.</span><span class="score-bar-val">${sc.ptsTendencia}/25</span></div>
-                <div class="score-bar-track"><div class="score-bar-fill vol" style="width:${Math.min(100, (sc.ptsTendencia / 25) * 100).toFixed(1)}%"></div></div>
+                <div class="score-bar-head"><span>Tendência médias 8/17 sem.</span><span class="score-bar-val">${sc.ptsTendencia}/35</span></div>
+                <div class="score-bar-track"><div class="score-bar-fill vol" style="width:${Math.min(100, (sc.ptsTendencia / 35) * 100).toFixed(1)}%"></div></div>
               </div>
               <div class="score-bar-item">
-                <div class="score-bar-head"><span>Proximidade</span><span class="score-bar-val">${sc.ptsProx}/20</span></div>
-                <div class="score-bar-track"><div class="score-bar-fill prox" style="width:${Math.min(100, (sc.ptsProx / 20) * 100).toFixed(1)}%"></div></div>
+                <div class="score-bar-head"><span>Proximidade</span><span class="score-bar-val">${sc.ptsProx}/15</span></div>
+                <div class="score-bar-track"><div class="score-bar-fill prox" style="width:${Math.min(100, (sc.ptsProx / 15) * 100).toFixed(1)}%"></div></div>
               </div>
               <div class="score-bar-item">
-                <div class="score-bar-head"><span>Liquidez/volume</span><span class="score-bar-val">${sc.ptsLiquidez}/15</span></div>
-                <div class="score-bar-track"><div class="score-bar-fill prox" style="width:${Math.min(100, (sc.ptsLiquidez / 15) * 100).toFixed(1)}%"></div></div>
+                <div class="score-bar-head"><span>Liquidez/volume</span><span class="score-bar-val">${sc.ptsLiquidez}/20</span></div>
+                <div class="score-bar-track"><div class="score-bar-fill prox" style="width:${Math.min(100, (sc.ptsLiquidez / 20) * 100).toFixed(1)}%"></div></div>
               </div>
-              <div class="score-bar-item">
-                <div class="score-bar-head"><span>Stop curto</span><span class="score-bar-val">${sc.ptsStop}/15</span></div>
-                <div class="score-bar-track"><div class="score-bar-fill stop" style="width:${Math.min(100, (sc.ptsStop / 15) * 100).toFixed(1)}%"></div></div>
-              </div>
+
             </div>
 
             <div class="detail-grid-3">
