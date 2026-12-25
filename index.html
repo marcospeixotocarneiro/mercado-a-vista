@@ -3498,6 +3498,8 @@
       const val = toNum(entry?.atrSemanal);
       if (val === null || val <= 0) return true;
       if (toNum(entry?.emaDistPct) === null || !(toNum(entry?.volumeMedioDia) > 0)) return true;
+      if (toNum(entry?.emaDistDiariaPct) === null
+        || String(entry?.emaDiariaAtualizadaEm || '') !== getSPDateKey(new Date())) return true;
 
       const updTs = Number(entry?.atrUpdatedAt || 0);
       if (!updTs || !isFinite(updTs) || updTs <= 0) {
@@ -3815,8 +3817,9 @@
           // mesma resposta (score novo do Fique de Olho). Backend antigo
           // não manda os campos: mantém o que já havia na aba Dados.
           const extra = {};
-          ['emaDistPct', 'ema8InclPct', 'ema17InclPct', 'emaAfastPp', 'volumeMedioDia']
+          ['emaDistPct', 'ema8InclPct', 'ema17InclPct', 'emaAfastPp', 'volumeMedioDia', 'emaDistDiariaPct']
             .forEach(k => { const n = toNum(res[k]); if (n !== null) extra[k] = n; });
+          if (res.emaDiariaAtualizadaEm) extra.emaDiariaAtualizadaEm = String(res.emaDiariaAtualizadaEm).slice(0, 10);
           state.dados[tk] = { ...(state.dados[tk] || {}), atrSemanal: atr, atrUpdatedAt: Date.now(), ...extra };
           scheduleCloudSave(1500);
           renderAll();
@@ -4972,7 +4975,7 @@
               <div class="op-title-row">
                 <span class="op-ticker">${o.ativo}</span>
                 ${badgeDir(o.tipo)}
-                ${getFiqueDeOlhoBadgeHTML(o)}${getViabilityBadgeHTML(o)}${getStalePriceBadgeHTML(o.ativo)}${getEarningsBadgeHTML(o.ativo)}
+                ${getFiqueDeOlhoBadgeHTML(o)}${getDiarioContraBadgeHTML(o)}${getViabilityBadgeHTML(o)}${getStalePriceBadgeHTML(o.ativo)}${getEarningsBadgeHTML(o.ativo)}
               </div>
               <div class="op-sub">Atual <strong>R$ ${fmt(o.precoAtual)}</strong> → Entrada <strong>R$ ${fmt(o.entrada)}</strong></div>
             </div>
@@ -5016,6 +5019,7 @@
               ${riscoCap !== null ? `<div class="detail-box-line"><span>Risco / Capital</span><strong>${fmtPct(riscoCap)}</strong></div>` : ''}
             </div>
           </div>
+          ${diarioContraExplicacaoHTML(o)}
 
           <div class="card-actions-bar">
             <div class="card-actions-left">
@@ -5546,6 +5550,31 @@
       return s ? `[DE_OLHO] ${s}` : '[DE_OLHO]';
     }
 
+    // === DIARIO CONTRA INICIO ===
+    function diarioContraOp(o) {
+      if (!o || !o.ativo) return false;
+      const dados = state.dados[String(o.ativo).trim().toUpperCase()] || {};
+      const dist = toNum(dados.emaDistDiariaPct);
+      if (dist === null) return false;
+      return o.tipoU === 'VENDA' ? dist > 0 : dist < 0;
+    }
+    function getDiarioContraBadgeHTML(o) {
+      if (!diarioContraOp(o)) return '';
+      const svg = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">'
+        + '<rect x="3" y="5" width="18" height="16" rx="2.5" fill="#f59e0b" fill-opacity="0.16" stroke="#f59e0b" stroke-width="1.8"/>'
+        + '<path d="M3 10h18" stroke="#f59e0b" stroke-width="1.8"/>'
+        + '<path d="M8 3v4M16 3v4" stroke="#f59e0b" stroke-width="1.8" stroke-linecap="round"/>'
+        + '<path d="M7 14h9M13.5 11.8 16 14l-2.5 2.2" stroke="#f59e0b" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>'
+        + '<path d="M17 18H8M10.5 15.8 8 18l2.5 2.2" stroke="#f59e0b" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>'
+        + '</svg>';
+      return `<span title="Diário contra" role="img" aria-label="Diário contra" style="margin-left:4px;display:inline-flex;vertical-align:-2px;cursor:help">${svg}</span>`;
+    }
+    function diarioContraExplicacaoHTML(o) {
+      if (!diarioContraOp(o)) return '';
+      return `<div style="display:flex;align-items:center;gap:6px;margin:8px 0 2px;font-size:12px;color:var(--muted)">${getDiarioContraBadgeHTML(o)}<span><strong>Diário contra</strong> — médias 8/17 diárias contra a operação (fechamento anterior). Termômetro, não veto: nota e Fique de Olho inalterados.</span></div>`;
+    }
+    // === DIARIO CONTRA FIM ===
+
     function getFiqueDeOlhoBadgeHTML(o) {
       if (!o || !o.isPending || o.isGap || o.isDescartada) return '';
       if (!isFiqueDeOlhoOp(o)) return '';
@@ -5659,7 +5688,7 @@
                 <div class="op-title-row">
                   <span class="op-ticker">${o.ativo}</span>
                   ${badgeDir(o.tipo)}
-                  ${getViabilityBadgeHTML(o)}${getStalePriceBadgeHTML(o.ativo)}${getEarningsBadgeHTML(o.ativo)}
+                  ${getDiarioContraBadgeHTML(o)}${getViabilityBadgeHTML(o)}${getStalePriceBadgeHTML(o.ativo)}${getEarningsBadgeHTML(o.ativo)}
                 </div>
                 <div class="op-sub">${distHeadStr}${riscoHeadStr}</div>
               </div>
@@ -5693,6 +5722,7 @@
               </div>
 
             </div>
+            ${diarioContraExplicacaoHTML(o)}
 
             <div class="detail-grid-3">
               ${renderVolDetailBoxHTML(o)}
@@ -7423,8 +7453,8 @@
       const dadosAOA = [
         ['DADOS DOS ATIVOS (PREÇOS ATUAIS)'],
         [],
-        ['Ativo', 'Preço Atual (R$)', 'Variação (%)', 'Volatilidade Sem. (%)', 'Atualiz. Volat.', 'Logo URL', 'Nome', 'Abertura (R$)', 'Máxima do Dia (R$)', 'Mínima do Dia (R$)', 'Fech. Anterior (R$)', 'Atualizado Em', 'Fonte', 'EMA Dist. 8-17 (%)', 'Incl. EMA8 4sem (%)', 'Incl. EMA17 4sem (%)', 'EMA Afast. 4sem (p.p.)', 'Volume Médio Dia (R$)'],
-        ['Asset', 'Último', 'Variação', 'Volatilidade Sem. %', 'Data Atualização', 'Logo', 'Nome', 'Abertura', 'Máxima', 'Mínima', 'Fech. Anterior', 'Atualizado Em', 'Fonte', 'EMA Dist. %', 'Incl. EMA8 %', 'Incl. EMA17 %', 'EMA Afast. p.p.', 'Volume Médio Dia']
+        ['Ativo', 'Preço Atual (R$)', 'Variação (%)', 'Volatilidade Sem. (%)', 'Atualiz. Volat.', 'Logo URL', 'Nome', 'Abertura (R$)', 'Máxima do Dia (R$)', 'Mínima do Dia (R$)', 'Fech. Anterior (R$)', 'Atualizado Em', 'Fonte', 'EMA Dist. 8-17 (%)', 'Incl. EMA8 4sem (%)', 'Incl. EMA17 4sem (%)', 'EMA Afast. 4sem (p.p.)', 'Volume Médio Dia (R$)', 'EMA Dist. Diária 8-17 (%)', 'EMA Diária Atualizada Em'],
+        ['Asset', 'Último', 'Variação', 'Volatilidade Sem. %', 'Data Atualização', 'Logo', 'Nome', 'Abertura', 'Máxima', 'Mínima', 'Fech. Anterior', 'Atualizado Em', 'Fonte', 'EMA Dist. %', 'Incl. EMA8 %', 'Incl. EMA17 %', 'EMA Afast. p.p.', 'Volume Médio Dia', 'EMA Dist. Diária %', 'EMA Diária Atualizada Em']
       ];
       Object.keys(state.dados).sort().forEach(k => {
         const d = state.dados[k] || {};
@@ -7434,7 +7464,8 @@
           ehIndiceNaoOperavel(k) ? null : (d.logo || null), d.nome || null,
           d.abertura ?? null, d.maximaDia ?? null, d.minimaDia ?? null, d.fechAnterior ?? null,
           null, d.fonte || null, d.emaDistPct ?? null, d.ema8InclPct ?? null,
-          d.ema17InclPct ?? null, d.emaAfastPp ?? null, d.volumeMedioDia ?? null]);
+          d.ema17InclPct ?? null, d.emaAfastPp ?? null, d.volumeMedioDia ?? null,
+          d.emaDistDiariaPct ?? null, d.emaDiariaAtualizadaEm || null]);
       });
       return [
         { nome: 'Painel', aoa: painelAOA },
@@ -7534,7 +7565,9 @@
                 ema8InclPct: ehIdx ? null : toNum(r[14]),
                 ema17InclPct: ehIdx ? null : toNum(r[15]),
                 emaAfastPp: ehIdx ? null : toNum(r[16]),
-                volumeMedioDia: ehIdx ? null : toNum(r[17])
+                volumeMedioDia: ehIdx ? null : toNum(r[17]),
+                emaDistDiariaPct: ehIdx ? null : toNum(r[18]),
+                emaDiariaAtualizadaEm: ehIdx ? '' : String(r[19] || '').slice(0, 10)
               };
             }
           }
@@ -7829,7 +7862,9 @@
           ema8InclPct: ehIdx ? null : toNum(d.ema8InclPct),
           ema17InclPct: ehIdx ? null : toNum(d.ema17InclPct),
           emaAfastPp: ehIdx ? null : toNum(d.emaAfastPp),
-          volumeMedioDia: ehIdx ? null : toNum(d.volumeMedioDia)
+          volumeMedioDia: ehIdx ? null : toNum(d.volumeMedioDia),
+          emaDistDiariaPct: ehIdx ? null : toNum(d.emaDistDiariaPct),
+          emaDiariaAtualizadaEm: ehIdx ? '' : String(d.emaDiariaAtualizadaEm || '').slice(0, 10)
         };
       });
       Object.entries(remote.indices || {}).forEach(([cod, d]) => {
@@ -7920,7 +7955,9 @@
           ema8InclPct: ehIdx ? null : toNum(d.ema8InclPct),
           ema17InclPct: ehIdx ? null : toNum(d.ema17InclPct),
           emaAfastPp: ehIdx ? null : toNum(d.emaAfastPp),
-          volumeMedioDia: ehIdx ? null : toNum(d.volumeMedioDia)
+          volumeMedioDia: ehIdx ? null : toNum(d.volumeMedioDia),
+          emaDistDiariaPct: ehIdx ? null : toNum(d.emaDistDiariaPct),
+          emaDiariaAtualizadaEm: ehIdx ? '' : String(d.emaDiariaAtualizadaEm || '').slice(0, 10)
         };
       });
       return {
@@ -9335,7 +9372,7 @@
             title: isFiqueDeOlho
               ? `👀🥇 ENTRADA DE OURO: ${o.ativo} (${radarSc.stars}★ • ${Math.round(radarSc.total)} pts)`
               : `⚡ GATILHO DE ENTRADA: ${o.ativo}`,
-            text: `${o.tipo} • ${detailStr}`
+            text: `${o.tipo} • ${detailStr}${diarioContraOp(o) ? ' • ⇄ Diário contra' : ''}`
           });
         }
       });
