@@ -5547,7 +5547,7 @@
       if (!o || !o.isPending || o.isGap || o.isDescartada) return '';
       if (!isFiqueDeOlhoOp(o)) return '';
       const sc = scoreRadarOp(o);
-      const tip = `Em Fique de Olho (${sc.stars}★ • ${sc.total} pts)`;
+      const tip = `Em Fique de Olho (${sc.stars}★ • ${Math.round(sc.total)} pts)`;
       return `<span title="${tip}" style="margin-left:4px;font-size:13px;line-height:1;cursor:help">👀</span>`;
     }
 
@@ -5662,8 +5662,8 @@
               </div>
             </div>
 
-            <div class="radar-score-box" title="Score ${sc.total}/100 (${sc.stars} estrelas)">
-              <div class="radar-score-num">${sc.total}</div>
+            <div class="radar-score-box" title="Score ${Math.round(sc.total)}/100 (${sc.stars} estrelas)">
+              <div class="radar-score-num">${Math.round(sc.total)}</div>
               <div class="radar-stars">${starsStr}</div>
             </div>
 
@@ -5673,19 +5673,19 @@
           <div class="op-card-body">
             <div class="score-bars-grid">
               <div class="score-bar-item">
-                <div class="score-bar-head"><span>Folga de volatilidade</span><span class="score-bar-val">${sc.ptsFolga}/30</span></div>
+                <div class="score-bar-head"><span>Folga de volatilidade</span><span class="score-bar-val">${Math.round(sc.ptsFolga)}/30</span></div>
                 <div class="score-bar-track"><div class="score-bar-fill vol" style="width:${Math.min(100, (sc.ptsFolga / 30) * 100).toFixed(1)}%"></div></div>
               </div>
               <div class="score-bar-item">
-                <div class="score-bar-head"><span>Tendência médias 8/17 sem.</span><span class="score-bar-val">${sc.ptsTendencia}/35</span></div>
+                <div class="score-bar-head"><span>Tendência médias 8/17 sem.</span><span class="score-bar-val">${Math.round(sc.ptsTendencia)}/35</span></div>
                 <div class="score-bar-track"><div class="score-bar-fill vol" style="width:${Math.min(100, (sc.ptsTendencia / 35) * 100).toFixed(1)}%"></div></div>
               </div>
               <div class="score-bar-item">
-                <div class="score-bar-head"><span>Proximidade</span><span class="score-bar-val">${sc.ptsProx}/15</span></div>
+                <div class="score-bar-head"><span>Proximidade</span><span class="score-bar-val">${Math.round(sc.ptsProx)}/15</span></div>
                 <div class="score-bar-track"><div class="score-bar-fill prox" style="width:${Math.min(100, (sc.ptsProx / 15) * 100).toFixed(1)}%"></div></div>
               </div>
               <div class="score-bar-item">
-                <div class="score-bar-head"><span>Liquidez/volume</span><span class="score-bar-val">${sc.ptsLiquidez}/20</span></div>
+                <div class="score-bar-head"><span>Liquidez/volume</span><span class="score-bar-val">${Math.round(sc.ptsLiquidez)}/20</span></div>
                 <div class="score-bar-track"><div class="score-bar-fill prox" style="width:${Math.min(100, (sc.ptsLiquidez / 20) * 100).toFixed(1)}%"></div></div>
               </div>
 
@@ -9330,7 +9330,7 @@
             eventKey: getCanonicalEventKey(o, 'entrada'),
             cls: isFiqueDeOlho ? 'alvo' : 'entrada',
             title: isFiqueDeOlho
-              ? `👀🥇 ENTRADA DE OURO: ${o.ativo} (${radarSc.stars}★ • ${radarSc.total} pts)`
+              ? `👀🥇 ENTRADA DE OURO: ${o.ativo} (${radarSc.stars}★ • ${Math.round(radarSc.total)} pts)`
               : `⚡ GATILHO DE ENTRADA: ${o.ativo}`,
             text: `${o.tipo} • ${detailStr}`
           });
