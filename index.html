@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#f7f4ec" id="metaThemeColor" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="Mercado à Vista" />
+  <meta name="apple-mobile-web-app-title" content="Swing Trade Brasil" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <title>Trade Control — Mercado à Vista (R$)</title>
+  <title>Swing Trade Brasil (R$)</title>
     <style>
     :root {
       --bg: #090d16;
@@ -1888,7 +1888,7 @@
     <aside class="sidebar" id="sidebar">
       <div class="logo">
         <div class="logo-title">📈 TRADE CONTROL</div>
-        <span>Mercado à Vista (R$) • B3 Fracionário</span>
+        <span>Swing Trade Brasil (R$) • B3 Fracionário</span>
       </div>
 
       <div class="nav-section">Monitoramento</div>
@@ -2004,7 +2004,7 @@
   <div class="modal-backdrop" id="cloudAuthModal" style="z-index:300">
     <div class="modal" style="max-width:440px">
       <div class="modal-header">
-        <h3 id="cloudAuthTitle">🔐 Acesso ao Mercado à Vista</h3>
+        <h3 id="cloudAuthTitle">🔐 Acesso ao Swing Trade Brasil</h3>
       </div>
       <div class="modal-body">
         <p class="muted" id="cloudAuthSub" style="margin-bottom:14px;font-size:12.5px">
@@ -2084,7 +2084,7 @@
           <div class="cloud-spinner"></div>
           <span class="cloud-spinner-icon" id="cloudLoaderIcon">📈</span>
         </div>
-        <h2 id="cloudLoaderTitle">Carregando Mercado à Vista...</h2>
+        <h2 id="cloudLoaderTitle">Carregando Swing Trade Brasil...</h2>
         <p id="cloudLoaderSub">Informe a senha para abrir o painel.</p>
         <div class="cloud-loader-actions" id="cloudLoaderActions">
         </div>
@@ -2950,7 +2950,7 @@
     const SOUND_KEY = 'mercado_a_vista_sound';
     const FIRED_ALERTS_KEY = 'mercado_a_vista_fired_alerts_v1';
     let state = {
-      fileName: 'Mercado à Vista — Controle (planilha)',
+      fileName: 'Swing Trade Brasil — Controle (planilha)',
       capitalInicial: 10000,
       riscoPadrao: 100,
       tetoFinanceiro: 3000,   // teto por ordem (R$), editável pelo selo na aba Dados
@@ -4107,7 +4107,7 @@
     // CALCULATION ENGINE (100% faithful to Excel formulas)
     // =========================================================================
 
-    // ===== MERCADO À VISTA (B3 fracionário) — regras fechadas em 23/12/2026 =====
+    // ===== SWING TRADE BRASIL (B3 fracionário) — regras fechadas em 23/12/2026 =====
     const TAXA_PONTA = 0.0003;      // 0,0300% por ponta
     const RISCO_TETO = 100;           // risco bruto máximo (R$), sem taxas
     function ordemTeto() { const v = toNum(state.tetoFinanceiro); return (v !== null && v > 0) ? v : 3000; } // teto por ordem configurável (R$)
@@ -7383,7 +7383,7 @@
       const realM = computeMetrics(enriched, true);
       const pendingOps = sortPending(enriched.filter(o => o.isPending), 'dist');
       const painelAOA = [
-        ['PAINEL PANORÂMICO DE OPERAÇÕES | MERCADO À VISTA (R$)'],
+        ['PAINEL PANORÂMICO DE OPERAÇÕES | SWING TRADE BRASIL (R$)'],
         [`Exportado em ${new Date().toLocaleString('pt-BR')}`],
         [],
         ['1. OPERAÇÕES EM ABERTO — REAL ("SIM")'],
@@ -7400,7 +7400,7 @@
       ];
       // Dashboard: D12 capital, D16 risco, D19 teto por ordem (reimportação)
       const dashAOA = Array.from({ length: 22 }, () => new Array(12).fill(null));
-      dashAOA[0][0] = 'CONTROLE DE OPERAÇÕES | MERCADO À VISTA (R$)';
+      dashAOA[0][0] = 'CONTROLE DE OPERAÇÕES | SWING TRADE BRASIL (R$)';
       dashAOA[4][0] = 'RESULTADO GERAL (R$)'; dashAOA[4][3] = 'RESULTADO PARCIAL (ABERTAS)'; dashAOA[4][6] = 'RESULTADO FINAL (FECHADAS)'; dashAOA[4][9] = 'ROI GERAL';
       dashAOA[5][0] = realM.resGeral; dashAOA[5][3] = realM.resParcial; dashAOA[5][6] = realM.resFinal; dashAOA[5][9] = realM.roiGeral;
       dashAOA[7][0] = 'WIN RATE'; dashAOA[7][3] = 'RETORNO S/ RISCO'; dashAOA[7][6] = 'RISCO EM ABERTO'; dashAOA[7][9] = 'OPERAÇÕES';
@@ -7415,7 +7415,7 @@
       dashAOA[18][0] = 'Teto por ordem (R$)'; dashAOA[18][3] = ordemTeto();
       // Operações: 33 colunas iguais às da planilha do painel
       const opsAOA = [
-        ['REGISTRO DE OPERAÇÕES | MERCADO À VISTA (R$)'],
+        ['REGISTRO DE OPERAÇÕES | SWING TRADE BRASIL (R$)'],
         [],
         ['Entrei? (Sim/Não)','Data de Entrada','Data de Saída','Ativo','Preço Atual','Tipo de Operação','Quantidade','Qtd Ideal Sugerida','Valor da Ordem (R$)','Valor de Entrada','Valor de Saída','Saída no Gain','Saída no Loss','Stop Inicial','Taxa de Entrada (R$)','Taxas Totais Est. (R$)','Risco Total (R$)','Resultado Parcial (R$)','Resultado Final (R$)','Conta','Lucro Potencial (R$)','Gain Líquido Est. (R$)','Status','Risco Inicial (R$)','Retorno (% Risco)','Duração (Dias)','Motivo Saída','Observações / Setup','Entrada Final (R$)','Stop Final (R$)','Risco c/ Taxas no Stop (R$)','Atualizado Em','Corretagem por Ordem (R$)']
       ];
@@ -7479,8 +7479,8 @@
     function exportCopy() {
       try {
         const bytes = gerarXlsxBytes(buildWorkbookAbas());
-        const baseNome = String(state.fileName || 'Mercado à Vista — Controle')
-          .replace(/\.xlsx?$/i, '').replace(/[\\/:*?"<>|]/g, '-').trim() || 'Mercado à Vista';
+        const baseNome = String(state.fileName || 'Swing Trade Brasil — Controle')
+          .replace(/\.xlsx?$/i, '').replace(/[\\/:*?"<>|]/g, '-').trim() || 'Swing Trade Brasil';
         const outName = baseNome + '_Copia.xlsx';
         const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
         const url = URL.createObjectURL(blob);
@@ -7819,7 +7819,7 @@
 
     // Backend -> estado do painel (conversão na borda)
     function aplicarEstadoRemoto(remote) {
-      state.fileName = remote.fileName || 'Mercado à Vista — Controle';
+      state.fileName = remote.fileName || 'Swing Trade Brasil — Controle';
       if (toNum(remote.capitalInicial) > 0) state.capitalInicial = toNum(remote.capitalInicial);
       if (toNum(remote.riscoPadrao) > 0) state.riscoPadrao = toNum(remote.riscoPadrao);
       if (toNum(remote.tetoFinanceiro) > 0) state.tetoFinanceiro = toNum(remote.tetoFinanceiro);
@@ -8396,7 +8396,7 @@
       updateTelegramUI(false);
       renderAll();
       setSyncStatus('☁️ Conectado à planilha');
-      toast('Mercado à Vista conectado. Cotações Yahoo com ~15 min de atraso.', 'ok', { flag: 'BR' });
+      toast('Swing Trade Brasil conectado. Cotações Yahoo com ~15 min de atraso.', 'ok', { flag: 'BR' });
       ligarAutoSync(false);
       maybeAutoFetchPendingVol();
       buscarAluguelAguardando();
@@ -9443,7 +9443,7 @@
       playAlertSound('alvo');
       soundEnabled = prevSound;
 
-      const sentNotif = sendWindowsNotification('🔔 Teste de Alerta — Mercado à Vista', 'Notificação do navegador e alerta sonoro funcionando!');
+      const sentNotif = sendWindowsNotification('🔔 Teste de Alerta — Swing Trade Brasil', 'Notificação do navegador e alerta sonoro funcionando!');
       alertHistory.unshift({
         cls: 'alvo',
         text: '🔔 TESTE DE ALERTA — Som disparado' + (sentNotif ? ' + Notificação do navegador enviada!' : ' (notificação do navegador não autorizada ou bloqueada)'),
