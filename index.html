@@ -1887,8 +1887,8 @@
     <!-- SIDEBAR -->
     <aside class="sidebar" id="sidebar">
       <div class="logo">
-        <div class="logo-title">📈 TRADE CONTROL</div>
-        <span>Swing Trade Brasil (R$) • B3 Fracionário</span>
+        <div class="logo-title">📈 SWING TRADE</div>
+        <span>Swing Trade Brasil (R$)</span>
       </div>
 
       <div class="nav-section">Monitoramento</div>
@@ -4107,7 +4107,7 @@
     // CALCULATION ENGINE (100% faithful to Excel formulas)
     // =========================================================================
 
-    // ===== SWING TRADE BRASIL (B3 fracionário) — regras fechadas em 23/12/2026 =====
+    // ===== SWING TRADE BRASIL — regras fechadas em 23/12/2026 =====
     const TAXA_PONTA = 0.0003;      // 0,0300% por ponta
     const RISCO_TETO = 100;           // risco bruto máximo (R$), sem taxas
     function ordemTeto() { const v = toNum(state.tetoFinanceiro); return (v !== null && v > 0) ? v : 3000; } // teto por ordem configurável (R$)
