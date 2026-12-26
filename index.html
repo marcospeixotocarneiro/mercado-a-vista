@@ -3786,7 +3786,7 @@
           }
         }
         if (checkedCount > 0) {
-          markDirty();
+          markAutoDirty();
           renderAll();
         }
         if (!silent) {
@@ -3821,7 +3821,7 @@
             .forEach(k => { const n = toNum(res[k]); if (n !== null) extra[k] = n; });
           if (res.emaDiariaAtualizadaEm) extra.emaDiariaAtualizadaEm = String(res.emaDiariaAtualizadaEm).slice(0, 10);
           state.dados[tk] = { ...(state.dados[tk] || {}), atrSemanal: atr, atrUpdatedAt: Date.now(), ...extra };
-          scheduleCloudSave(1500);
+          markAutoDirty();
           if (!opts.batch) renderAll(); // no lote, redesenho incremental com debounce
           return atr;
         }
@@ -4078,23 +4078,12 @@
       });
 
       if (newlyLockedGap.length > 0 || newlyLockedDesc.length > 0) {
-        state.dirty = true;
-        state.lastUpdate = new Date().toLocaleString('pt-BR');
-        saveCache();
+        markAutoDirty();
         if (newlyLockedGap.length > 0) {
           toast(`🚫 Em Gap detectado e travado: ${[...new Set(newlyLockedGap)].join(', ')}`, 'warn');
         }
         if (newlyLockedDesc.length > 0) {
           toast(`🚫 Descartada (bateu no Stop Inicial): ${[...new Set(newlyLockedDesc)].join(', ')}`, 'warn');
-        }
-        if (autoSaveCloud && (isGasEnvironment || isCloudApiMode) && typeof window.saveDirectToFile === 'function' && !autoGapSaving) {
-          autoGapSaving = true;
-          const autoSaveMsg = (newlyLockedGap.length > 0 && newlyLockedDesc.length > 0)
-            ? '💾 Travas [GAP] e [DESCARTADA] salvas automaticamente no planilha externa!'
-            : (newlyLockedDesc.length > 0
-              ? '💾 Operação [DESCARTADA] salva automaticamente no planilha externa!'
-              : '💾 Trava [GAP] salva automaticamente no planilha externa!');
-          Promise.resolve(window.saveDirectToFile(true, autoSaveMsg)).finally(() => { autoGapSaving = false; });
         }
         return true;
       }
@@ -4108,11 +4097,37 @@
       scheduleCloudSave(immediate ? 800 : 1500);
     }
 
+    let manualDirty = false;
+    let autoDirty = false;
+    let dirtyRev = 0;
+    let autoSaveTimer = null;
     function markDirty() {
-      state.dirty = false;
+      manualDirty = true;
+      dirtyRev++;
+      state.dirty = true;
       state.lastUpdate = new Date().toLocaleString('pt-BR');
       saveCache(true);
       renderAll();
+    }
+    // Atualizacao automatica (volatilidade/tendencia/diaria/volume,
+    // logos, trava gap/descartada): marca pendente e agenda salvamento
+    // sozinho na planilha (debounce 4s). Se houver edicao manual
+    // pendente, nao salva por cima: o salvar da edicao manual (800ms)
+    // grava tudo junto e limpa as duas marcas.
+    function markAutoDirty() {
+      autoDirty = true;
+      dirtyRev++;
+      state.dirty = true;
+      state.lastUpdate = new Date().toLocaleString('pt-BR');
+      scheduleAutoSave();
+    }
+    function scheduleAutoSave() {
+      if (autoSaveTimer) clearTimeout(autoSaveTimer);
+      autoSaveTimer = setTimeout(() => {
+        autoSaveTimer = null;
+        if (!autoDirty || manualDirty) return;
+        saveToCloud();
+      }, 4000);
     }
 
     // =========================================================================
@@ -7722,9 +7737,15 @@
             const activeEl = document.activeElement;
             const typingInContent = silent && activeEl && $('#content').contains(activeEl) && ['INPUT','TEXTAREA','SELECT'].includes(activeEl.tagName);
 
-            state.lastUpdate = new Date().toLocaleString('pt-BR');
-            if (!silent) state.dirty = true;
-            saveCache();
+            if (silent) {
+              markAutoDirty();
+            } else {
+              manualDirty = true;
+              dirtyRev++;
+              state.dirty = true;
+              state.lastUpdate = new Date().toLocaleString('pt-BR');
+              saveCache();
+            }
             if (!typingInContent) renderAll();
             if (!silent) toast(`✅ ${count} preços atualizados com sucesso!`);
           } else if (!silent) {
@@ -7910,6 +7931,8 @@
         syncRemoteResetState(remote.alertResetState, !primeiraCarga);
       }
       state.dirty = false;
+      manualDirty = false;
+      autoDirty = false;
       state.lastUpdate = new Date().toLocaleString('pt-BR');
     }
 
@@ -7998,10 +8021,17 @@
       if (!cloudLoaded || !cloudSecret) return false;
       if (cloudSaving) { cloudSavePending = true; return false; }
       cloudSaving = true;
+      const revSalvando = dirtyRev;
       setSyncStatus('💾 Salvando na planilha…');
       try {
         const res = await cloudCall('saveStateToSheet', { payload: montarPayload() });
-        state.dirty = false;
+        if (dirtyRev === revSalvando) {
+          state.dirty = false;
+          manualDirty = false;
+          autoDirty = false;
+        } else {
+          state.dirty = true; // mudou durante o salvar: o pendente grava
+        }
         setSyncStatus('☁️ Salvo na planilha ' + (res.savedAt ? 'às ' + res.savedAt.slice(11) : ''));
         return true;
       } catch (err) {
@@ -8892,8 +8922,7 @@
       if (!String(state.dados[tk]?.logo || '').trim()) {
         fetchLogoForTicker(tk).then(r => {
           if (r && r.ok) {
-            state.dirty = true;
-            saveCache();
+            markAutoDirty();
             renderAll();
           }
         });
@@ -9023,6 +9052,8 @@
     });
     $('#btnUnsavedDiscard')?.addEventListener('click', () => {
       state.dirty = false;
+      manualDirty = false;
+      autoDirty = false;
       closeUnsavedModal();
       location.reload();
     });
@@ -9047,7 +9078,7 @@
         return;
       }
       const isReloadKey = e.key === 'F5' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'r');
-      if (isReloadKey && state.dirty && $('#content').style.display !== 'none') {
+      if (isReloadKey && manualDirty && $('#content').style.display !== 'none') {
         e.preventDefault();
         openUnsavedModal();
       }
@@ -9055,8 +9086,7 @@
 
     // Aviso nativo de segurança do navegador caso feche a aba/janela pelo botão X sem salvar
     window.addEventListener('beforeunload', e => {
-      if (_saveCacheTimer) _flushSaveCacheNow();
-      if (state.dirty) {
+      if (manualDirty) {
         e.preventDefault();
         e.returnValue = '';
       }
