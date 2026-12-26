@@ -2329,7 +2329,7 @@
                   <button class="pill" data-rdir="COMPRA">Só Compras</button>
                   <button class="pill" data-rdir="VENDA">Só Vendas</button>
                 </div>
-                <button class="pill active" id="btnRadarHideEarnings" title="Excluir do Fique de Olho ativos com balanço/dividendo em menos de 15 dias">📅 Evento &lt; 15d fora</button>
+                <button class="pill active" id="btnRadarHideEarnings" title="Excluir do Fique de Olho ativos com balanço em menos de 15 dias (data ex de dividendo não veta)">📅 Balanço &lt; 15d fora</button>
                 <button class="btn sm" title="Expandir ou recolher todos os cards do Fique de Olho" onclick="toggleAllOpCards('radar')">↕️</button>
               </div>
             </div>
@@ -5551,8 +5551,11 @@
       };
     }
 
-    // Evento no caminho: balanço (agenda de balanços) ou evento do ativo
-    // na agenda em menos de 15 dias veta o Fique de Olho. Sem dado, sem veto.
+    // Veto de evento (decisão de Marcos 26/12/2026): SÓ balanço em
+    // menos de 15 dias veta o Fique de Olho. Data ex e pagamento de
+    // dividendo/JCP continuam visíveis na Agenda/badges, mas NÃO vetam
+    // (preço ajusta mecanicamente pelo provento; não é gap de resultado).
+    // Sem dado, sem veto. Cache antigo sem `tipo`: classifica pelo texto.
     function eventoPertoFiqueDeOlho(ativo) {
       const earn = getUpcomingEarningsForTicker(ativo);
       if (earn && earn.daysLeft < 15) return true;
@@ -5562,6 +5565,7 @@
         ? agendaCache.events : [];
       return eventos.some(e => e && e.data && e.data >= hoje
         && String(e.ticker || '').trim().toUpperCase() === tk
+        && (e.tipo === 'balanco' || (!e.tipo && /balan/i.test(e.evento || '')))
         && daysBetween(hoje, e.data) < 15);
     }
 
@@ -5686,7 +5690,7 @@
           <div class="card" style="--accent:var(--red)">
             <div class="label">🚫 Filtradas de Fora</div>
             <div class="value muted">${totalExcl}</div>
-            <div class="sub" style="display:flex;flex-wrap:wrap;align-items:center;gap:4px"><span>Gap: ${exclGap}</span><span>•</span><span style="display:inline-flex;align-items:center;gap:3px" title="Alvo Esticado (volatilidade insuficiente)">${getBatterySVG('red', false)} ${exclRed}</span>${exclYellow ? `<span>•</span><span style="display:inline-flex;align-items:center;gap:3px" title="Alvo no Limite (margem de 10%)">${getBatterySVG('orange', false)} ${exclYellow}</span>` : ''}${exclScore ? `<span>• &lt;75: ${exclScore}</span>` : ''}${exclTrava ? `<span>• Longe &gt;1×vol: ${exclTrava}</span>` : ''}${exclAluguel ? `<span>• Alug. 🔴: ${exclAluguel}</span>` : ''}${exclEarn ? `<span>• Evento &lt;15d: ${exclEarn}</span>` : ''}${exclNoAtr ? `<span>• S/Vol: ${exclNoAtr}</span>` : ''}</div>
+            <div class="sub" style="display:flex;flex-wrap:wrap;align-items:center;gap:4px"><span>Gap: ${exclGap}</span><span>•</span><span style="display:inline-flex;align-items:center;gap:3px" title="Alvo Esticado (volatilidade insuficiente)">${getBatterySVG('red', false)} ${exclRed}</span>${exclYellow ? `<span>•</span><span style="display:inline-flex;align-items:center;gap:3px" title="Alvo no Limite (margem de 10%)">${getBatterySVG('orange', false)} ${exclYellow}</span>` : ''}${exclScore ? `<span>• &lt;75: ${exclScore}</span>` : ''}${exclTrava ? `<span>• Longe &gt;1×vol: ${exclTrava}</span>` : ''}${exclAluguel ? `<span>• Alug. 🔴: ${exclAluguel}</span>` : ''}${exclEarn ? `<span>• Balanço &lt;15d: ${exclEarn}</span>` : ''}${exclNoAtr ? `<span>• S/Vol: ${exclNoAtr}</span>` : ''}</div>
           </div>
         `;
       }
