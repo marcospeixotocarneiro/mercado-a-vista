@@ -3822,7 +3822,7 @@
           if (res.emaDiariaAtualizadaEm) extra.emaDiariaAtualizadaEm = String(res.emaDiariaAtualizadaEm).slice(0, 10);
           state.dados[tk] = { ...(state.dados[tk] || {}), atrSemanal: atr, atrUpdatedAt: Date.now(), ...extra };
           scheduleCloudSave(1500);
-          renderAll();
+          if (!opts.batch) renderAll(); // no lote, redesenho incremental com debounce
           return atr;
         }
       } catch (e) { /* mantém volatilidade anterior/manual */ }
@@ -3832,7 +3832,7 @@
     // ---------- Volatilidade (Pendentes) em lote — igual ao internacional ----------
     // Fila: Aguardando Entrada vencidos primeiro + até 10 outros da base.
     // Vencido = em branco, sem data, > 6 dias (sábado: outro dia e >= 5 dias).
-    let pendingVolAutoRan = false;
+    let pendingVolAutoRanDay = ''; // TTL 24h: busca automática 1x por dia (SP)
     let isBatchFetchingPendingVol = false;
     const VOL_EXTRA_BATCH_SIZE = 10;
 
@@ -3865,21 +3865,32 @@
       const btn = $('#btnFetchPendingAtr');
       const prevTxt = btn ? btn.textContent : '';
       let okCount = 0;
+      let doneCount = 0;
+      let renderTimer = null;
+      const scheduleRender = () => {
+        if (renderTimer) return;
+        renderTimer = setTimeout(() => { renderTimer = null; renderAll(); }, 700);
+      };
       try {
-        for (let idx = 0; idx < queueTickers.length; idx++) {
-          const tk = queueTickers[idx];
-          if (btn) {
-            btn.disabled = true;
-            btn.textContent = `⏳ ${idx + 1}/${queueTickers.length} (${tk})...`;
+        if (btn) btn.disabled = true;
+        // Velocidade (26/12/2026, igual ao internacional): ~6 ativos por
+        // vez em paralelo (cada chamada já traz semanal+diária+volume),
+        // sem pausa entre ativos; redesenho a cada 4 concluídos.
+        const fila = [...queueTickers];
+        const worker = async () => {
+          while (fila.length) {
+            const tk = fila.shift();
+            const antesTs = Number(state.dados[tk]?.atrUpdatedAt || 0);
+            const val = await fetchWeeklyAtrForTicker(tk, { force: true, recordRun: false, batch: true });
+            const depoisTs = Number(state.dados[tk]?.atrUpdatedAt || 0);
+            if (val !== null && depoisTs > antesTs) okCount++;
+            doneCount++;
+            if (btn) btn.textContent = `⏳ ${doneCount}/${queueTickers.length} (${tk})...`;
+            if (doneCount % 4 === 0 || doneCount === queueTickers.length) scheduleRender();
           }
-          const antesTs = Number(state.dados[tk]?.atrUpdatedAt || 0);
-          const val = await fetchWeeklyAtrForTicker(tk, { force: true, recordRun: false });
-          const depoisTs = Number(state.dados[tk]?.atrUpdatedAt || 0);
-          if (val !== null && depoisTs > antesTs) okCount++;
-          if (idx < queueTickers.length - 1) {
-            await new Promise(r => setTimeout(r, 350));
-          }
-        }
+        };
+        await Promise.all(Array.from({ length: Math.min(6, queueTickers.length) }, worker));
+        if (renderTimer) { clearTimeout(renderTimer); renderTimer = null; }
         if (okCount > 0) {
           recordVolRunInfo(okCount, queueTickers[queueTickers.length - 1]);
           renderAll();
@@ -3903,7 +3914,8 @@
     }
 
     function maybeAutoFetchPendingVol() {
-      if (pendingVolAutoRan || isBatchFetchingPendingVol) return;
+      const hojeKey = getSPDateKey(new Date());
+      if (pendingVolAutoRanDay === hojeKey || isBatchFetchingPendingVol) return;
       if ($('#content')?.style.display === 'none') return;
       const satCycle = isSaturdayInSP();
       const hasPendingDue = state.ops.map(enrichOp).some(o =>
@@ -3912,7 +3924,7 @@
       const hasOtherDue = Object.keys(state.dados || {}).some(tk =>
         !ehIndiceNaoOperavel(tk) && needsVolUpdate(state.dados[tk], { force: false, allowSaturdayCycle: satCycle })
       );
-      pendingVolAutoRan = true;
+      pendingVolAutoRanDay = hojeKey;
       if (!hasPendingDue && !hasOtherDue) return;
       setTimeout(() => {
         fetchAtrForPendingOps({ silent: true, force: false, allowSaturdayCycle: satCycle, extraBatchSize: VOL_EXTRA_BATCH_SIZE });
