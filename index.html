@@ -4585,7 +4585,8 @@
 
       // Update sidebar pills & status
       $('#pillPainel').textContent = realM.openOps.length + enriched.filter(o => o.isOpen && o.entrei !== 'Sim').length;
-      const pendingValidCount = pendingOps.filter(o => !o.isGap && !o.isDescartada).length;
+      const pendingValidCount = particaoCorte60(pendingOps).visiveis
+        .filter(o => !o.isGap && !o.isDescartada).length;
       $('#pillAguardando').textContent = pendingValidCount;
       $('#pillOps').textContent = enriched.length;
       $('#pillDados').textContent = Object.keys(state.dados).length;
@@ -5064,6 +5065,8 @@
 
     // ---------- 1. PAINEL ----------
     function renderPainel(enriched, realM, pendingOps) {
+      const corte60Painel = particaoCorte60(pendingOps);
+      pendingOps = corte60Painel.visiveis;
       const openReal = realM.openOps;
       const openSetupOnly = enriched.filter(o => o.isOpen && o.entrei !== 'Sim');
       const setupOnlyParcial = openSetupOnly.reduce((s, o) => s + (o.resParcial || 0), 0);
@@ -5101,7 +5104,7 @@
         <div class="card" style="--accent:var(--yellow)">
           <div class="label">⏳ Aguardando Entrada</div>
           <div class="value">${pendingOps.length} <span style="font-size:14px;color:var(--muted)">ordens</span></div>
-          <div class="sub">${proxCount} próxima(s) ou no gatilho (≤ 1,5%)</div>
+          <div class="sub">${proxCount} próxima(s) ou no gatilho (≤ 1,5%)${corte60Painel.ocultas.length ? ` • 🙈 ${corte60Painel.ocultas.length} ${mostrarOcultasCorte60 ? 'abaixo do corte 60 (visíveis)' : 'oculta(s) pelo corte 60'}` : ''}</div>
         </div>
         <div class="card" style="--accent:var(--red)">
           <div class="label">🚨 Risco Real em Aberto</div>
@@ -5168,9 +5171,9 @@
       renderedCardGroupKeys['painel-pend'] = sortedP.map(o => `painel-pend-${o.id}`);
       const boxP = $('#listPainelAguardando');
       if (boxP) {
-        boxP.innerHTML = sortedP.length
+        boxP.innerHTML = corte60BarraHTML(corte60Painel.ocultas.length) + (sortedP.length
           ? sortedP.map(o => renderPendingOpCardHTML(o, 'painel-pend', null)).join('')
-          : '<div class="op-empty-card">Nenhuma ordem aguardando entrada.</div>';
+          : '<div class="op-empty-card">Nenhuma ordem aguardando entrada.</div>');
       }
     }
 
@@ -5365,6 +5368,8 @@
 
     // ---------- 4. AGUARDANDO ENTRADA ----------
     function renderAguardando(pendingOps, realM) {
+      const corte60Aguard = particaoCorte60(pendingOps);
+      pendingOps = corte60Aguard.visiveis;
       const riscoConj = -Math.abs(pendingOps.reduce((s,o)=>s+(o.riscoTotal||0),0));
       const lucroPot = pendingOps.reduce((s,o)=>s+(o.lucroPotencial||0),0);
       const rrs = pendingOps.map(o=>o.rr).filter(v=>v!==null);
@@ -5376,7 +5381,7 @@
       const prox = pendingOps.filter(o=>!o.isGap && !o.isDescartada && (o.distEntrada === 'TRIGGER' || (typeof o.distEntrada === 'number' && o.distEntrada <= 0.015))).length;
 
       $('#aguardKpi1').innerHTML = `
-        <div class="card" style="--accent:var(--blue)"><div class="label">Operações Pendentes</div><div class="value">${pendingOps.length}</div></div>
+        <div class="card" style="--accent:var(--blue)"><div class="label">Operações Pendentes</div><div class="value">${pendingOps.length}</div>${corte60Aguard.ocultas.length ? `<div class="sub">🙈 ${corte60Aguard.ocultas.length} ${mostrarOcultasCorte60 ? 'abaixo do corte 60 (visíveis)' : 'oculta(s) pelo corte 60'}</div>` : ''}</div>
         <div class="card" style="--accent:var(--red)"><div class="label">Risco Conjunto (Stop)</div><div class="value negative">${fmtBRL(riscoConj)}</div></div>
         <div class="card" style="--accent:var(--green)"><div class="label">Lucro Potencial (Gain)</div><div class="value positive">${fmtBRL(lucroPot, true)}</div></div>
         <div class="card" style="--accent:var(--purple)"><div class="label">Retorno / Risco Médio</div><div class="value">${fmt(rrMed, 2)}x</div></div>
@@ -5445,15 +5450,27 @@
         const emptyMsg = aguardDirFilter === 'COMPRA'
           ? 'Nenhuma ordem de compra aguardando entrada.'
           : (aguardDirFilter === 'VENDA' ? 'Nenhuma ordem de venda aguardando entrada.' : 'Nenhuma ordem aguardando entrada.');
-        box.innerHTML = `<div class="op-empty-card">${emptyMsg}</div>`;
+        box.innerHTML = corte60BarraHTML(corte60Aguard.ocultas.length)
+          + `<div class="op-empty-card">${emptyMsg}</div>`;
         return;
       }
-      box.innerHTML = sorted.map(o => renderPendingOpCardHTML(o, 'aguard-pend', capRef)).join('');
+      box.innerHTML = corte60BarraHTML(corte60Aguard.ocultas.length)
+        + sorted.map(o => renderPendingOpCardHTML(o, 'aguard-pend', capRef)).join('');
     }
 
     // ---------- 4B. RADAR DE OPORTUNIDADES ----------
     // === SCORE FIQUE DE OLHO INICIO ===
     const FIQUE_DE_OLHO_CORTE = 75;
+    // Corte de exibição (aprovado por Marcos em 27/12/2026): aguardando
+    // com nota SEM proximidade (folga+tendência+liquidez−8 diário contra)
+    // < 60 fica oculta nas abas Aguardando/Fique de Olho (e na seção
+    // Aguardando do Painel), pois nem com proximidade cheia (15) alcança
+    // os 75 do Fique de Olho. Nada é excluído: selo com a contagem +
+    // botão Mostrar/Ocultar reversível. Sem dado suficiente p/ a nota,
+    // NÃO oculta. Simulação: simulacao-corte-cadastro-60.md (36 -> 23
+    // visíveis, 13 ocultas, destaque 13 intacto).
+    const CORTE_EXIBICAO_SEM_PROX = 60;
+    let mostrarOcultasCorte60 = false;
     function _interpScore(x, anchors) {
       if (x === null || x === undefined || !isFinite(x)) return 0;
       if (x <= anchors[0][0]) return anchors[0][1];
@@ -5467,9 +5484,13 @@
       return anchors[anchors.length - 1][1];
     }
 
-    function scoreRadarOp(o) {
+    // Componentes da nota p/ qualquer pilha (verde/amarela/vermelha):
+    // a nota sem proximidade do corte 60 precisa existir também p/ a
+    // pilha amarela (BRSR6F/KEPL3F do lote de 26/12). Quem exige verde
+    // é só o Fique de Olho (scoreRadarOp abaixo).
+    function componentesNotaOp(o) {
       const v = evalAtrViability(o.ativo, o.entrada, o.gain);
-      if (!v || v.ratio === null || v.status !== 'green') return null;
+      if (!v || v.ratio === null) return null;
       const venda = o.tipoU === 'VENDA';
       const dados = state.dados[String(o.ativo || '').trim().toUpperCase()] || {};
 
@@ -5522,33 +5543,90 @@
       const penalidadeDiarioContra = diarioContra ? 8 : 0;
       const total = Math.max(0, Math.round(
         (ptsFolga + ptsTendencia + ptsProx + ptsLiquidez - penalidadeDiarioContra) * 10) / 10);
+      // Nota sem proximidade: qualidade da operação sem o porteiro de
+      // tempo — é ela que o corte de exibição 60 compara.
+      const notaSemProx = Math.max(0, Math.round(
+        (ptsFolga + ptsTendencia + ptsLiquidez - penalidadeDiarioContra) * 10) / 10);
 
-      // Trava de distância (porteiro): mais de 1x a volatilidade semanal
-      // longe da entrada fica fora do Fique de Olho.
-      const distVol = (typeof o.distEntrada === 'number' && v.atrPct > 0)
-        ? (o.distEntrada * 100) / v.atrPct : 0;
-      const travaDistancia = distVol > 1;
-      const stars = total >= 85 ? 5 : total >= 70 ? 4 : total >= 55 ? 3 : total >= 40 ? 2 : 1;
-
-      // Veto: aluguel vermelho (>5% a.a.) em venda — taxa do cache da
-      // sessão (busca sob demanda; sem taxa conhecida, sem veto).
-      let taxaAluguel = null;
-      if (venda && typeof aluguelBtc !== 'undefined' && aluguelBtc && aluguelBtc.taxas) {
-        const reg = aluguelBtc.taxas[String(o.ativo || '').trim().toUpperCase().replace(/F$/, '')];
-        if (reg && Number(reg.taxa) >= 0) taxaAluguel = Number(reg.taxa);
-      }
       return {
-        total, stars,
+        total, notaSemProx,
         ptsFolga: Math.round(ptsFolga * 10) / 10,
         ptsTendencia: Math.round(ptsTendencia * 10) / 10,
         ptsProx: Math.round(ptsProx * 10) / 10,
         ptsLiquidez: Math.round(ptsLiquidez * 10) / 10,
         volFolga, atrPct: v.atrPct, requiredAtrPct: v.requiredAtrPct,
         viabStatus: v.status, semTendencia, semLiquidez,
+        diarioContra, penalidadeDiarioContra
+      };
+    }
+
+    function scoreRadarOp(o) {
+      const c = componentesNotaOp(o);
+      if (!c || c.viabStatus !== 'green') return null;
+      const total = c.total;
+
+      // Trava de distância (porteiro): mais de 1x a volatilidade semanal
+      // longe da entrada fica fora do Fique de Olho.
+      const distVol = (typeof o.distEntrada === 'number' && c.atrPct > 0)
+        ? (o.distEntrada * 100) / c.atrPct : 0;
+      const travaDistancia = distVol > 1;
+      const stars = total >= 85 ? 5 : total >= 70 ? 4 : total >= 55 ? 3 : total >= 40 ? 2 : 1;
+
+      // Veto: aluguel vermelho (>5% a.a.) em venda — taxa do cache da
+      // sessão (busca sob demanda; sem taxa conhecida, sem veto).
+      let taxaAluguel = null;
+      if (o.tipoU === 'VENDA' && typeof aluguelBtc !== 'undefined' && aluguelBtc && aluguelBtc.taxas) {
+        const reg = aluguelBtc.taxas[String(o.ativo || '').trim().toUpperCase().replace(/F$/, '')];
+        if (reg && Number(reg.taxa) >= 0) taxaAluguel = Number(reg.taxa);
+      }
+      return {
+        ...c, stars,
         taxaAluguel, vetoAluguel: taxaAluguel !== null && taxaAluguel > 5,
-        diarioContra, penalidadeDiarioContra,
         distVol, travaDistancia
       };
+    }
+
+    // Nota sem proximidade p/ o corte de exibição: calculável também
+    // p/ pilha amarela/vermelha. Sem volatilidade, tendência ou
+    // liquidez, retorna null — sem dado suficiente, NÃO oculta.
+    function notaSemProximidadeOp(o) {
+      const c = componentesNotaOp(o);
+      if (!c || c.semTendencia || c.semLiquidez) return null;
+      return c.notaSemProx;
+    }
+
+    function ocultaCorte60Op(o) {
+      if (!o || !o.isPending) return false;
+      const nota = notaSemProximidadeOp(o);
+      return nota !== null && nota < CORTE_EXIBICAO_SEM_PROX;
+    }
+
+    // Partição p/ exibição: visíveis conforme o botão Mostrar/Ocultar;
+    // ocultas sempre contadas p/ o selo (nada é excluído).
+    function particaoCorte60(pendingOps) {
+      const ocultas = pendingOps.filter(ocultaCorte60Op);
+      const visiveis = mostrarOcultasCorte60
+        ? pendingOps.slice()
+        : pendingOps.filter(o => !ocultaCorte60Op(o));
+      return { visiveis, ocultas };
+    }
+
+    function toggleMostrarOcultasCorte60() {
+      mostrarOcultasCorte60 = !mostrarOcultasCorte60;
+      renderAll();
+    }
+
+    function corte60BarraHTML(qtdOcultas) {
+      if (!qtdOcultas) return '';
+      const rotulo = qtdOcultas === 1 ? 'operação' : 'operações';
+      const estado = mostrarOcultasCorte60
+        ? (qtdOcultas === 1 ? 'visível agora' : 'visíveis agora')
+        : (qtdOcultas === 1 ? 'oculta' : 'ocultas');
+      const alcanca = qtdOcultas === 1 ? 'não alcança' : 'não alcançam';
+      const botao = mostrarOcultasCorte60 ? '🙈 Ocultar' : '👁️ Mostrar';
+      return `<div class="op-empty-card" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;padding:12px 16px;text-align:center">`
+        + `<span>🙈 <strong>${qtdOcultas}</strong> ${rotulo} com nota sem proximidade &lt; 60 ${estado} — ${alcanca} 75 no Fique de Olho. Nada foi excluído.</span>`
+        + `<button class="btn sm" onclick="toggleMostrarOcultasCorte60()">${botao}</button></div>`;
     }
 
     // Evento no caminho: balanço (agenda de balanços) ou evento do ativo
@@ -5656,6 +5734,8 @@
 
 
         function renderRadar(pendingOps) {
+      const corte60Radar = particaoCorte60(pendingOps);
+      pendingOps = corte60Radar.visiveis;
       const { qualified, exclGap, exclRed, exclYellow, exclNoAtr, exclEarn, exclScore, exclAluguel, exclTrava } = computeRadar(pendingOps);
 
       const pillRadar = $('#pillRadar');
@@ -5671,7 +5751,7 @@
           <div class="card" style="--accent:var(--cyan)">
             <div class="label">🎯 Top Oportunidades (nota ≥ 75)</div>
             <div class="value">${qualified.length}</div>
-            <div class="sub">de ${pendingOps.length} ordem(ns) pendente(s)</div>
+            <div class="sub">de ${pendingOps.length} ordem(ns) pendente(s)${corte60Radar.ocultas.length ? ` • 🙈 ${corte60Radar.ocultas.length} ${mostrarOcultasCorte60 ? 'abaixo do corte 60 (visíveis)' : 'oculta(s) pelo corte 60'}` : ''}</div>
           </div>
           <div class="card" style="--accent:var(--green)">
             <div class="label">⭐ Nota Máxima (5 Estrelas)</div>
@@ -5697,11 +5777,12 @@
       if (!box) return;
 
       if (!list.length) {
-        box.innerHTML = '<div class="op-empty-card">Nenhuma oportunidade com nota ≥ 75 em Fique de Olho com os filtros atuais.</div>';
+        box.innerHTML = corte60BarraHTML(corte60Radar.ocultas.length)
+          + '<div class="op-empty-card">Nenhuma oportunidade com nota ≥ 75 em Fique de Olho com os filtros atuais.</div>';
         return;
       }
 
-      box.innerHTML = list.map(o => {
+      box.innerHTML = corte60BarraHTML(corte60Radar.ocultas.length) + list.map(o => {
         const sc = o._radar;
         const cardKey = `radar-${o.id}`;
         const isExpanded = expandedOpCards.has(cardKey);
@@ -9407,7 +9488,7 @@
               text: `${o.tipo} (${scope}) • Atual R$ ${fmt(o.precoAtual)} (Entrada R$ ${fmt(o.entrada)})`
             });
           }
-        } else if (o.isPending && !o.isGap && !o.isDescartada && o.distEntrada === 'TRIGGER' && !openAtivos.has(o.ativo)) {
+        } else if (o.isPending && !o.isGap && !o.isDescartada && o.distEntrada === 'TRIGGER' && !openAtivos.has(o.ativo) && !ocultaCorte60Op(o)) {
           const radarSc = scoreRadarOp(o);
           const isFiqueDeOlho = isFiqueDeOlhoOp(o);
           const extRef = o.tipoU === 'COMPRA' ? o.maximaDia : o.minimaDia;
