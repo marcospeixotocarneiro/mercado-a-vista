@@ -2509,7 +2509,7 @@
 
           <div class="section">
             <div class="section-head">
-              <div class="section-title">💰 2. Eventos dos Ativos (data ex, pagamentos e agenda manual)</div>
+              <div class="section-title">💰 2. Eventos dos Ativos — próximos 30 dias (data ex, pagamentos e agenda manual)</div>
             </div>
             <div class="table-wrap">
               <table id="tblAgendaEconomica">
@@ -9671,9 +9671,13 @@
       });
       earningsRows.sort((a, b) => a.daysLeft - b.daysLeft);
       const hoje = todayISO();
+      // Exibição da agenda dos ativos: no máximo 30 dias à frente (pedido
+      // de Marcos em 27/12/2026 — balanço a 60/80 dias não faz sentido).
+      // O cache guarda tudo; o veto <15d lê o cache direto e não muda.
       const allEvents = (Array.isArray(agendaCache.events) ? agendaCache.events : [])
         .filter(e => e && e.data && e.data >= hoje)
         .map(e => ({ ...e, daysLeft: daysBetween(hoje, e.data) }))
+        .filter(e => e.daysLeft <= 30)
         .sort((a, b) => a.data.localeCompare(b.data) || String(a.ticker).localeCompare(String(b.ticker)));
       return { monitored, tickers, earningsRows, allEvents, nowBRT: getNowBRTParts() };
     }
@@ -9829,7 +9833,7 @@
           <td class="left" style="white-space:normal;min-width:200px">${detalhe || '—'}</td>
         </tr>`;
       }).join('')
-      : `<tr><td colspan="5" class="empty-row">${lastTime ? 'Nenhum evento futuro encontrado para os ativos monitorados.' : 'Clique em "🔄 Atualizar Agenda & Balanços" para buscar.'}</td></tr>`;
+      : `<tr><td colspan="5" class="empty-row">${lastTime ? 'Nenhum evento nos próximos 30 dias para os ativos monitorados.' : 'Clique em "🔄 Atualizar Agenda & Balanços" para buscar.'}</td></tr>`;
       renderCalendarioEconomico(lastTime);
     }
     // Calendário econômico BR/EUA (Forex Factory via backend; tradução curta
@@ -9917,7 +9921,7 @@
       if (st) st.textContent = '🔎 Buscando balanços e eventos…';
       try {
         const [resE, resC] = await Promise.all([
-          cloudCall('fetchEarningsB3', { tickers, daysEarnings: 90 }),
+          cloudCall('fetchEarningsB3', { tickers, daysEarnings: 30 }),
           cloudCall('fetchEconomicCalendar', {})
         ]);
         const earnings = (resE && resE.earnings) || {};
