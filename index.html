@@ -2648,6 +2648,7 @@
           </div>
         </div>
 
+        <div id="opFractalAviso" style="display:none;margin-top:14px;padding:10px 13px;border-radius:9px;background:var(--yellow-bg);border:1px solid rgba(234,179,8,0.45);color:var(--yellow);font-size:12.5px"></div>
         <div class="calc-preview" id="opCalcPreview">
           <div class="op-pv-row op-pv-row-4">
             <div><div class="cp-label">Qtd Ideal Sugerida</div><div class="cp-val" id="pvQtdIdeal">—</div></div>
@@ -6663,6 +6664,29 @@
 
         // === ALUGUEL BTC INICIO ===
     let aluguelBtc = { data: '', dataISO: '', taxas: {} }; // funcional: cache da sessao, populado sob demanda no cadastro de venda
+    const _fractalCache = {}; // ticker -> fractalSequencia|null (sessao)
+    const _fractalPedido = {};
+    function buscarFractalSePreciso(ticker) {
+      const tk = String(ticker || '').trim().toUpperCase();
+      if (!/^[A-Z]{4}[0-9]{1,2}F?$/.test(tk) || tk in _fractalCache || _fractalPedido[tk]) return;
+      _fractalPedido[tk] = true;
+      cloudCall('fetchWeeklyAtr', { ticker: tk }).then(res => {
+        _fractalCache[tk] = (res && res.fractalSequencia) || null;
+        delete _fractalPedido[tk];
+        if (typeof updateOpModalPreview === 'function') updateOpModalPreview();
+      }).catch(() => { _fractalCache[tk] = null; delete _fractalPedido[tk]; });
+    }
+    function avisoFractalCadastro(ticker, tipo) {
+      const tk = String(ticker || '').trim().toUpperCase();
+      const fr = _fractalCache[tk];
+      if (!fr) return '';
+      const venda = String(tipo || '').toUpperCase() === 'VENDA';
+      if (venda && fr.vendaOk === false) return '⚠️ <b>Tendência mudando no candle atual:</b> fundos ainda ascendentes ('
+        + fmtBRL(fr.fundoAnterior) + ' → ' + fmtBRL(fr.fundoRegente) + '); venda só valida com fundos descendentes. Você pode salvar mesmo assim.';
+      if (!venda && fr.compraOk === false) return '⚠️ <b>Tendência mudando no candle atual:</b> topos ainda descendentes ('
+        + fmtBRL(fr.topoAnterior) + ' → ' + fmtBRL(fr.topoRegente) + '); compra só valida com topos ascendentes. Você pode salvar mesmo assim.';
+      return '';
+    }
     const _aluguelPedido = {}; // ticker -> 'buscando'|'sem' (nao repetir chamada na sessao)
     function buscarAluguelSePreciso(ticker, tipo) {
       if (String(tipo || '').toUpperCase() !== 'VENDA') return;
@@ -6787,6 +6811,12 @@
       const pvAlug = $('#pvAluguel');
       if (pvAlug) {
         if (typeof buscarAluguelSePreciso === 'function') buscarAluguelSePreciso($('#fAtivo').value, $('#fTipo').value);
+        if (typeof buscarFractalSePreciso === 'function') {
+          buscarFractalSePreciso($('#fAtivo').value);
+          const boxFr = $('#opFractalAviso');
+          if (boxFr) { const txtFr = avisoFractalCadastro($('#fAtivo').value, $('#fTipo').value);
+            boxFr.innerHTML = txtFr; boxFr.style.display = txtFr ? 'block' : 'none'; }
+        }
         const infoAlug = aluguelInfo($('#fAtivo').value, $('#fTipo').value, entrada, qtd);
         const lblAlug = $('#pvAluguelLabel');
         const diaAlug = $('#pvAluguelDia');
