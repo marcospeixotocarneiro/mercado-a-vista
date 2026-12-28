@@ -7883,6 +7883,11 @@
         motivoSaida: o.motivoSaida || '',
         obs: o.obs || ''
       })).filter(o => o.ativo);
+      // Trava anti-apagar niveis (28/12/2026): guarda os niveis como
+      // vieram da planilha; montarPayload nunca grava vazio por cima.
+      window.__niveisCarregados = {};
+      state.ops.forEach(o => { window.__niveisCarregados[o.ativo] =
+        { entrada: o.entrada, gain: o.gain, loss: o.loss, stopIni: o.stopIni }; });
       nextId = state.ops.length + 1;
       state.financeiro = MONTHS.map(m => {
         const f = (remote.financeiro || []).find(x => x.mes === m) || {};
@@ -7939,6 +7944,14 @@
     // Estado do painel -> payload do backend (opsRows 33 colunas, finRows, dados)
     function montarPayload() {
       const opsRows = state.ops.map(op => {
+        // Trava: nivel vazio no estado + nivel existente no carregamento
+        // = mantem o carregado (autosave nunca apaga entrada/stop/gain).
+        const guardado = (window.__niveisCarregados || {})[String(op.ativo || '').toUpperCase()];
+        if (guardado) {
+          ['entrada', 'gain', 'loss', 'stopIni'].forEach(k => {
+            if (toNum(op[k]) === null && toNum(guardado[k]) !== null) op[k] = guardado[k];
+          });
+        }
         const e = enrichOp(op);
         const linha = new Array(33).fill('');
         linha[0] = e.entrei;
