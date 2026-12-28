@@ -8027,7 +8027,10 @@
     function scheduleCloudSave(delayMs = 1500) {
       if (!cloudLoaded || !cloudSecret) return;
       if (cloudSaveTimer) clearTimeout(cloudSaveTimer);
-      cloudSaveTimer = setTimeout(() => { saveToCloud(); }, delayMs);
+      // Zera o timer ao disparar: sem isso cloudSaveTimer fica truthy para
+      // sempre e o Auto 2m pula todo ciclo achando que ha salvamento
+      // agendado (defeito 28/12/2026: selo parado ate clique manual).
+      cloudSaveTimer = setTimeout(() => { cloudSaveTimer = null; saveToCloud(); }, delayMs);
     }
 
     async function saveToCloud() {
@@ -8184,8 +8187,17 @@
         else renderAll();
       }
     }
+    let autoSyncVisibilityLigado = false;
     function ligarAutoSync(buscarAgora) {
       const btn = $('#btnAutoPricesTop');
+      // Aba voltou a ficar visivel: sincroniza na hora em vez de esperar
+      // o proximo ciclo (ciclo pula com aba escondida).
+      if (!autoSyncVisibilityLigado) {
+        autoSyncVisibilityLigado = true;
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible' && autoQuotesTimer) sincronizarEstadoEPrecos();
+        });
+      }
       if (!autoQuotesTimer) {
         autoQuotesTimer = setInterval(sincronizarEstadoEPrecos, 2 * 60 * 1000);
       }
