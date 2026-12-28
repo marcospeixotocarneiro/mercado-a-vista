@@ -7883,8 +7883,16 @@
 
     function _dataParaISO(v) {
       const t = String(v || '').trim();
-      const m = t.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
-      return m ? `${m[3]}-${m[2]}-${m[1]}` : t.slice(0, 10);
+      const m = t.match(/^(\d{2})\/(\d{2})\/(\d{4})(?: (\d{2}):(\d{2}):(\d{2}))?/);
+      if (!m) return t.slice(0, 10);
+      const d = new Date(Date.UTC(+m[3], +m[2] - 1, +m[1]));
+      // Celula so-data na planilha (fuso Etc/GMT) e meia-noite GMT; backend
+      // antigo formatava em America/Sao_Paulo e devolvia 21:00 do dia
+      // anterior — cada carregar/salvar decrementava a data de entrada.
+      // 21:00:00 exato = meia-noite GMT do dia seguinte: soma 1 dia.
+      // Backend fase2-18 devolve 00:00:00 do dia certo: sem soma.
+      if (m[4] === '21' && m[5] === '00' && m[6] === '00') d.setUTCDate(d.getUTCDate() + 1);
+      return d.toISOString().slice(0, 10);
     }
     function _numOuNull(v) { const n = toNum(v); return n === null ? '' : n; }
 
