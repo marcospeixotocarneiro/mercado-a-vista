@@ -3432,7 +3432,8 @@
           break;
         }
       }
-      return { isOpen, isHoliday, openBRStr, nextOpenWhen };
+      const antesAbertura = Boolean(brt && ehDiaDePregaoB3(hoje) && brt.mins < aberturaMinsB3(hoje));
+      return { isOpen, isHoliday, openBRStr, nextOpenWhen, antesAbertura };
     }
 
         function getBRTDateParts(dateObj) {
@@ -4582,23 +4583,6 @@
       viewDirty[viewName] = false;
     }
 
-    // Bolinha de sincronização: verde = salvo/sincronizado, âmbar
-    // pulsante = salvando, âmbar = alteração pendente, vermelho = erro.
-    // Atualizada na hora pelo setSyncStatus (build funcional), sem
-    // esperar o próximo renderAll — senão fica âmbar após salvar.
-    function atualizarSaveDot() {
-      const dot = $('#saveDot');
-      if (!dot) return;
-      const est = window.__syncEstado;
-      dot.className = 'dot' + (est === 'erro' ? ' error'
-        : est === 'salvando' ? ' saving'
-        : state.dirty ? ' unsaved' : '');
-      dot.title = est === 'erro' ? 'Erro ao sincronizar com a planilha'
-        : est === 'salvando' ? 'Salvando na planilha…'
-        : state.dirty ? 'Alteração pendente de salvamento'
-        : 'Salvo e sincronizado com a planilha';
-    }
-
     function renderAll() {
       const enriched = state.ops.map(enrichOp);
       const realM = computeMetrics(enriched, true);
@@ -4669,6 +4653,19 @@
       });
     }
 
+    function atualizarSaveDot() {
+      const dot = $('#saveDot');
+      if (!dot) return;
+      const estado = window.__syncEstado;
+      dot.className = estado === 'erro' ? 'dot error'
+        : estado === 'salvando' ? 'dot saving'
+        : state.dirty ? 'dot unsaved' : 'dot';
+      dot.title = estado === 'erro' ? 'Erro de sincronização com a planilha'
+        : estado === 'salvando' ? 'Salvando na planilha…'
+        : state.dirty ? 'Alterações pendentes de salvamento'
+        : 'Salvo e sincronizado com a planilha';
+    }
+
     function renderIndices() {
       const session = getUSMarketSessionInfo();
       const marketBadge = session.isOpen
@@ -4682,7 +4679,7 @@
       $('#indicesStrip').innerHTML = marketBadge + keys.map(([k, lbl]) => {
         const d = state.dados[k];
         if (!d) return `<div class="idx-chip"><span class="name">${lbl}</span><span class="muted">—</span></div>`;
-        const v = getEffectiveVariacao(d);
+        const v = session.antesAbertura ? 0 : getEffectiveVariacao(d);
         const pctStr = v !== null ? `${v > 0 ? '+' : ''}${fmt(v, 2)}%` : '';
         return `<div class="idx-chip">
           <span class="name">${lbl}</span>
