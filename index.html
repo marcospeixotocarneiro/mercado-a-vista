@@ -7847,6 +7847,44 @@
     // guardada no localStorage do navegador (igual ao internacional), nunca no código.
     // =========================================================================
     const WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbxs0RR3kteyYhjHaCAjDcytxs2igbGNPLVO4p39jGb-sAvcg0hL9c1cB9Qv0xYWq1yu/exec';
+
+    // Persistencia da senha (29/12/2026): localStorage + cookie de reserva.
+    // No iPhone o localStorage pode ser apagado pelo Safari (ITP/limpeza) ou
+    // nao existir no navegador embutido; o cookie (mesma origem, caminho do
+    // painel) e a segunda copia. Falha de rede NUNCA apaga a senha salva:
+    // so "Senha invalida" do backend apaga. Antes, qualquer erro no login
+    // automatico (rede lenta no celular) apagava e pedia senha de novo.
+    const SENHA_KEY = 'mercado_a_vista_secret';
+    function _lerCookieSenha() {
+      try {
+        const m = document.cookie.match(new RegExp('(?:^|; )' + SENHA_KEY + '=([^;]*)'));
+        return m ? decodeURIComponent(m[1]) : '';
+      } catch (e) { return ''; }
+    }
+    function lerSenhaSalva() {
+      let v = '';
+      try { v = localStorage.getItem(SENHA_KEY) || ''; } catch (e) {}
+      if (!v) { v = _lerCookieSenha(); if (v) { try { localStorage.setItem(SENHA_KEY, v); } catch (e) {} } }
+      return v;
+    }
+    function gravarSenhaSalva(senha) {
+      let ok = false;
+      try { localStorage.setItem(SENHA_KEY, senha); ok = localStorage.getItem(SENHA_KEY) === senha; } catch (e) {}
+      try {
+        document.cookie = SENHA_KEY + '=' + encodeURIComponent(senha) +
+          '; Max-Age=34560000; Path=/mercado-a-vista/; SameSite=Lax; Secure';
+        if (_lerCookieSenha() === senha) ok = true;
+      } catch (e) {}
+      try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+      return ok;
+    }
+    function apagarSenhaSalva() {
+      try { localStorage.removeItem(SENHA_KEY); } catch (e) {}
+      try { document.cookie = SENHA_KEY + '=; Max-Age=0; Path=/mercado-a-vista/; SameSite=Lax; Secure'; } catch (e) {}
+    }
+    function ehErroSenha(err) {
+      return /senha inv/i.test(String((err && err.message) || err || ''));
+    }
     let cloudSecret = '';
     let cloudLoaded = false;
     let cloudSaveTimer = null;
@@ -8463,8 +8501,7 @@
       const atual = document.getElementById('cfgSenhaAtual')?.value || '';
       const nova = document.getElementById('cfgSenhaNova')?.value || '';
       const confirma = document.getElementById('cfgSenhaConfirma')?.value || '';
-      let salva = '';
-      try { salva = localStorage.getItem('mercado_a_vista_secret') || ''; } catch (e) {}
+      const salva = lerSenhaSalva();
       if (!atual || atual !== (salva || cloudSecret)) { cfgErro('Senha atual incorreta. Confira e tente de novo.'); return; }
       if (nova.length < 8) { cfgErro('A nova senha precisa ter no mínimo 8 caracteres.'); return; }
       if (nova !== confirma) { cfgErro('A confirmação não bate com a nova senha.'); return; }
@@ -8474,7 +8511,7 @@
       try {
         await cloudCall('changePassword', { newSecret: nova });
         cloudSecret = nova;
-        try { localStorage.setItem('mercado_a_vista_secret', nova); } catch (e) {}
+        gravarSenhaSalva(nova);
         cfgErro('');
         ['cfgSenhaAtual', 'cfgSenhaNova', 'cfgSenhaConfirma'].forEach(id => {
           const el = document.getElementById(id); if (el) el.value = '';
@@ -8518,7 +8555,7 @@
       const remote = await cloudCall('loadStateFromSheet');
       aplicarEstadoRemoto(remote);
       cloudLoaded = true;
-      try { localStorage.setItem('mercado_a_vista_secret', senha); } catch (e) {}
+      gravarSenhaSalva(senha);
       document.getElementById('cloudAuthModal')?.classList.remove('open');
       // Abertura igual ao internacional: aquece logos das abertas/pendentes
       // (teto de 1,5s, falha de logo não impede o login), mostra o painel,
@@ -8555,8 +8592,8 @@
           await tentarLogin(senha);
         } catch (err) {
           cloudSecret = ''; cloudLoaded = false;
-          try { localStorage.removeItem('mercado_a_vista_secret'); } catch (e) {}
-          mostrarLogin(err.message && err.message.includes('Senha')
+          if (ehErroSenha(err)) apagarSenhaSalva();
+          mostrarLogin(ehErroSenha(err)
             ? 'Senha inválida. Confira e tente de novo.'
             : 'Não consegui conectar: ' + err.message);
         } finally {
@@ -8568,11 +8605,19 @@
       document.getElementById('btnToggleCloudAuthSecret')?.addEventListener('click', () => {
         input.type = input.type === 'password' ? 'text' : 'password';
       });
-      let salva = '';
-      try { salva = localStorage.getItem('mercado_a_vista_secret') || ''; } catch (e) {}
+      const salva = lerSenhaSalva();
       if (salva) {
-        try { await tentarLogin(salva); return; }
-        catch (e) { cloudSecret = ''; try { localStorage.removeItem('mercado_a_vista_secret'); } catch (err) {} }
+        // Login automatico: erro de rede tenta de novo e mantem a senha
+        // salva; so senha recusada pelo backend apaga a copia local.
+        for (let tentativa = 1; tentativa <= 3; tentativa++) {
+          try { await tentarLogin(salva); return; }
+          catch (e) {
+            cloudSecret = ''; cloudLoaded = false;
+            if (ehErroSenha(e)) { apagarSenhaSalva(); break; }
+            if (tentativa < 3) await new Promise(r => setTimeout(r, tentativa * 1500));
+            else { mostrarLogin('Sem conexão com a planilha agora. Sua senha continua salva neste aparelho — feche e abra de novo, ou digite a senha.'); return; }
+          }
+        }
       }
       mostrarLogin();
     }
