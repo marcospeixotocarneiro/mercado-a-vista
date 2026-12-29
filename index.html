@@ -384,6 +384,9 @@
       box-shadow: 0 0 8px var(--green);
     }
     .dot.unsaved { background: var(--yellow); box-shadow: 0 0 8px var(--yellow); }
+    .dot.saving { background: var(--yellow); box-shadow: 0 0 8px var(--yellow); animation: dotPulse 1s ease-in-out infinite; }
+    .dot.error { background: var(--red); box-shadow: 0 0 8px var(--red); }
+    @keyframes dotPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
     .indices-right { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
     .idx-chip {
       display: inline-flex;
@@ -4120,6 +4123,7 @@
       dirtyRev++;
       state.dirty = true;
       state.lastUpdate = new Date().toLocaleString('pt-BR');
+      if (typeof atualizarSaveDot === 'function') atualizarSaveDot();
       scheduleAutoSave();
     }
     function scheduleAutoSave() {
@@ -4578,6 +4582,23 @@
       viewDirty[viewName] = false;
     }
 
+    // Bolinha de sincronização: verde = salvo/sincronizado, âmbar
+    // pulsante = salvando, âmbar = alteração pendente, vermelho = erro.
+    // Atualizada na hora pelo setSyncStatus (build funcional), sem
+    // esperar o próximo renderAll — senão fica âmbar após salvar.
+    function atualizarSaveDot() {
+      const dot = $('#saveDot');
+      if (!dot) return;
+      const est = window.__syncEstado;
+      dot.className = 'dot' + (est === 'erro' ? ' error'
+        : est === 'salvando' ? ' saving'
+        : state.dirty ? ' unsaved' : '');
+      dot.title = est === 'erro' ? 'Erro ao sincronizar com a planilha'
+        : est === 'salvando' ? 'Salvando na planilha…'
+        : state.dirty ? 'Alteração pendente de salvamento'
+        : 'Salvo e sincronizado com a planilha';
+    }
+
     function renderAll() {
       const enriched = state.ops.map(enrichOp);
       const realM = computeMetrics(enriched, true);
@@ -4591,7 +4612,7 @@
       $('#pillOps').textContent = enriched.length;
       $('#pillDados').textContent = Object.keys(state.dados).length;
 
-      $('#saveDot').className = 'dot' + (state.dirty ? ' unsaved' : '');
+      atualizarSaveDot();
       $('#statusText').textContent = window.__syncStatus || '☁️ Conectado à planilha';
       const lastUpdEl = $('#lastUpdate');
       lastUpdEl.textContent = state.lastUpdate ? fmtHHMM(state.lastUpdate) : 'Agora';
@@ -8100,6 +8121,9 @@
 
     function setSyncStatus(txt) {
       window.__syncStatus = txt;
+      window.__syncEstado = txt.startsWith('⚠️') ? 'erro'
+        : txt.startsWith('💾') ? 'salvando' : 'ok';
+      if (typeof atualizarSaveDot === 'function') atualizarSaveDot();
       const el = $('#statusText');
       if (el) el.textContent = txt;
       const lu = $('#lastUpdate');
